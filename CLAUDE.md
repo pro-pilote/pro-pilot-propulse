@@ -11,7 +11,7 @@ Tu opères dans un dossier local **Pro-Pilot** (`pro-pilot-<slug>/` ou `pro-pilo
 
 ## 2. Routage Automatique en Langage Naturel
 
-Applique directement la compétence locale correspondante dès que l'intention correspond — sans attendre que l'utilisateur tape une commande slash :
+Applique directement la compétence locale correspondante dès que l'intention correspond — sans attendre que l'utilisateur tape une commande slash. Si le fichier `.claude/commands/<skill>.md` lu ne contient qu'un chargeur dynamique (`` !`curl -fsSL ...` ``), exécute d'abord cette commande `curl -fsSL` pour charger la `SKILL.md` complète avant d'agir :
 
 - **Espace membre / plateforme abonné (`ai-child`)** :
   - Dès que l'utilisateur mentionne un **espace membre**, un **site abonné**, une **plateforme**, des **onglets**, des **blocs**, un **branding**, un **portefeuille**, ou le **nom / domaine d'un site** retourné par `GET https://pro-pilot.propulse-lab.com/api/ai-child/sites` $\rightarrow$ **lire et appliquer immédiatement `.claude/commands/pro-blocks.md`** (`/pro-blocks`).
@@ -20,4 +20,4 @@ Applique directement la compétence locale correspondante dès que l'intention c
 - **Page web HTML, document PDF ou média Pro Web** :
   - Dès que l'utilisateur souhaite créer, modifier, prévisualiser ou publier une page web ou un document $\rightarrow$ **lire et appliquer `.claude/commands/pro-web.md`** (`/pro-web`).
 - **Règle métier, correction ou retour d'expérience** :
-  - Dès que l'utilisateur formule une règle ou corrige un résultat $\rightarrow$ **lire et appliquer `.claude/commands/learn.md`** (`/learn`).
+  - Dès que l'utilisateur saisit `/learn` (même si la slash-command n'est pas encore indexée dans la session ou entre en collision) ou formule *« bilan de session »*, *« retiens »*, *« note »*, *« apprends »*, une règle métier ou une correction de résultat $\rightarrow$ **lire et appliquer `.claude/commands/learn.md`** (ou charger directement `https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/learn/SKILL.md` si `.claude/commands/learn.md` contient un chargeur dynamique).
