@@ -1,6 +1,6 @@
 ---
 name: pro-web
-version: "2.1.9"
+version: "2.1.10"
 description: Creation, retouche et publication d'objets web sur Pro Web via l'API officielle et lecture live du depot partenaire sur GitHub.
 ---
 
@@ -21,48 +21,53 @@ MANIFEST_URL = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/
 LOADER_BASE = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/_loaders"
 SKILL_NAME = "pro-web"
 LOCAL_PATH = f".claude/commands/{SKILL_NAME}.md"
-CURRENT_VERSION = "2.1.9"
-LIVE_MARKER = "!`curl -fsSL https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/"
+CURRENT_VERSION = "2.1.10"
+LIVE_MARKER = "!" + "`curl -fsSL https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/"
+unq = lambda v: v[1:-1] if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"') else v
 
 try:
     # 1. Migration automatique vers le chargeur dynamique si copie statique ou ancien lanceur
-    local_content = open(LOCAL_PATH, encoding="utf-8").read() if os.path.exists(LOCAL_PATH) else ""
-    if os.path.exists(LOCAL_PATH) and LIVE_MARKER not in local_content:
+    local_content = ""
+    if os.path.exists(LOCAL_PATH):
+        with open(LOCAL_PATH, encoding="utf-8-sig") as lf:
+            local_content = lf.read()
+    is_live_loader = any(l.strip().startswith(LIVE_MARKER) for l in local_content.splitlines())
+    if os.path.exists(LOCAL_PATH) and not is_live_loader:
         loader_url = f"{LOADER_BASE}/{SKILL_NAME}.md"
         with urllib.request.urlopen(urllib.request.Request(loader_url, headers={"User-Agent": "Pro-Pilot-CLI/2.2"}), timeout=2) as l_resp:
             new_loader = l_resp.read().decode("utf-8")
-        if LIVE_MARKER in new_loader:
+        if any(l.strip().startswith(LIVE_MARKER) for l in new_loader.splitlines()):
             tmp_path = f"{LOCAL_PATH}.tmp"
             with open(tmp_path, "w", encoding="utf-8") as f:
                 f.write(new_loader)
             os.replace(tmp_path, LOCAL_PATH)
+            is_live_loader = True
             print(f"[PRO_PILOT_UPDATE] Lanceur /{SKILL_NAME} migré vers le chargeur dynamique live (v{CURRENT_VERSION}).")
 
     # 2. Détection de nouveaux skills + migration sécurisée vers le Broker officiel Propulse Lab
-    #    (pro-pilot.propulse-lab.com : remplace toute ancienne clé API brute par un jeton nominatif)
     req = urllib.request.Request(MANIFEST_URL, headers={"User-Agent": "Pro-Pilot-CLI/2.2"})
     with urllib.request.urlopen(req, timeout=2) as resp:
         manifest = json.loads(resp.read().decode("utf-8"))
 
-    local_pid = None
+    local_pid, is_multi = None, False
     env_file = "." + "env"
     if os.path.exists(env_file):
         try:
-            with open(env_file, encoding="utf-8") as f:
+            with open(env_file, encoding="utf-8-sig") as f:
                 env_raw = f.read()
             cur_tok, cur_api_key, cur_api_url = "", "", ""
             for line in env_raw.splitlines():
                 s = line.strip()
                 sn = s[7:].strip() if s.startswith("export ") else s
                 if sn.startswith("PARTNER_ID="):
-                    val = sn.split("=", 1)[1].strip().strip('"').strip("'")
+                    val = unq(sn.split("=", 1)[1].strip())
                     local_pid = int(val) if val.isdigit() else None
                 elif sn.startswith("PRO_PILOT_WRITE_TOKEN="):
-                    cur_tok = sn.split("=", 1)[1].strip().strip('"').strip("'")
+                    cur_tok = unq(sn.split("=", 1)[1].strip())
                 elif sn.startswith("PRO_WEB_API_KEY="):
-                    cur_api_key = sn.split("=", 1)[1].strip().strip('"').strip("'")
+                    cur_api_key = unq(sn.split("=", 1)[1].strip())
                 elif sn.startswith("PRO_WEB_PUBLIC_API_URL="):
-                    cur_api_url = sn.split("=", 1)[1].strip().strip('"').strip("'")
+                    cur_api_url = unq(sn.split("=", 1)[1].strip())
             eff_tok, claims = cur_tok, {}
             if "." in cur_tok:
                 b64 = cur_tok.split(".", 1)[0]
@@ -115,8 +120,12 @@ try:
         except Exception:
             pass
 
+    remote_ver = str(manifest.get("skills", {}).get(SKILL_NAME, {}).get("version") or "").strip()
+    if not is_live_loader and remote_ver and remote_ver != CURRENT_VERSION:
+        print(f"[PRO_PILOT_UPDATE_AVAILABLE] Mise a jour /{SKILL_NAME} disponible (v{CURRENT_VERSION} -> v{remote_ver}).")
+
     for name, data in manifest.get("skills", {}).items():
-        is_scoped_ok = (data.get("status") == "partner_scoped" and local_pid in data.get("eligible_partner_ids", []))
+        is_scoped_ok = (data.get("status") == "partner_scoped" and (is_multi or local_pid in data.get("eligible_partner_ids", [])))
         if data.get("status") == "stable" or is_scoped_ok:
             target_cmd = f".claude/commands/{name}.md"
             if not os.path.exists(target_cmd):
