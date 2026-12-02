@@ -1,7 +1,7 @@
 ---
 name: pro-blocks
-version: "1.3.1"
-description: Lecture, validation et mise à jour sécurisée de la structure et des blocs des espaces membres abonnés (Broker Pro-Pilot ou jeton court Ed25519 via X-ProPilot-Token et PRO_PILOT_WRITE_TOKEN, avec repli direct www-admin.<domain>).
+version: "1.3.2"
+description: Lecture, validation et mise à jour sécurisée de la structure et des blocs des espaces membres abonnés (jeton court Ed25519 via X-ProPilot-Token et PRO_PILOT_WRITE_TOKEN sur www-admin.<domain>, avec repli Basic Auth WordPress).
 ---
 
 # Skill `/pro-blocks` — Pilotage des Blocs et Espaces Membres
@@ -9,9 +9,9 @@ description: Lecture, validation et mise à jour sécurisée de la structure et 
 > **Périmètre strict (Règle d'or)** : Cette skill s'adresse exclusivement aux partenaires du pôle **Finance** disposant de plateformes abonnés actives (`Panthéon Recherche` [12], `Institut de l'Épargne` [25], `Léman Finance Partners` [26]). Les autres partenaires (Santé, Développement personnel, Spiritualité, Survivalisme) ne disposent pas de plateformes abonnés et ne sont pas éligibles à cette commande.
 
 Cette skill permet de consulter et modifier la structure et les blocs d'un espace membre (navigation, blocs d'accueil, branding, libellés, options) :
-- **Mode principal (Broker Pro-Pilot)** : découvertes et mutations via `https://pro-pilot.propulse-lab.com/api/ai-child/*` avec `PRO_PILOT_WRITE_TOKEN` seul (zéro mot de passe WordPress, zéro whitelist `pro-ips`) ;
-- **Mode jeton court Ed25519 (`ed25519_bearer`)** : signature d'un jeton `60 s` via `POST /api/ai-child/mint-token` et appel direct `https://www-admin.<domain>/wp-json/ai-child/v1/platform` via l'en-tête `X-ProPilot-Token` (zéro Application Password WordPress, seule IP `pro-ips` requise) ;
-- **Mode repli historique (Direct Basic Auth)** : si le site WordPress n'est pas encore à jour, repli sur Application Password WordPress (`WP_APP_PASSWORD*` + `PRO_PILOT_USER_EMAIL`).
+- **Mode principal — Jeton court Ed25519 (`ed25519_bearer`)** : signature d'un jeton `60 s` via `POST /api/ai-child/mint-token` et appel direct `https://www-admin.<domain>/wp-json/ai-child/v1/platform` via l'en-tête `X-ProPilot-Token` (zéro Application Password WordPress, seule IP `pro-ips` requise) ;
+- **Mode repli historique (Direct Basic Auth)** : si le site WordPress n'est pas encore à jour, repli sur Application Password WordPress (`WP_APP_PASSWORD*` + `PRO_PILOT_USER_EMAIL`) ;
+- **Relais optionnel (`PRO_BLOCKS_USE_RELAY=1`)** : l'ancien relais `https://pro-pilot.propulse-lab.com/api/ai-child/platform/*` est retiré par défaut et n'est plus appelé sans opt-in explicite.
 
 ---
 
@@ -26,7 +26,7 @@ MANIFEST_URL = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/
 LOADER_BASE = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/_loaders"
 SKILL_NAME = "pro-blocks"
 LOCAL_PATH = f".claude/commands/{SKILL_NAME}.md"
-CURRENT_VERSION = "1.3.1"
+CURRENT_VERSION = "1.3.2"
 LIVE_MARKER = "!" + "`curl -fsSL https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/"
 unq = lambda v: v[1:-1] if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"') else v
 
@@ -167,9 +167,9 @@ Avant toute opération :
      1. **🎨 1. Branding & Identité Visuelle** : Mettre à jour le logo, le favicon, la couleur d'accent (`--brand-*`) ou les couleurs de la barre latérale (`--rail-*`).
      2. **🧭 2. Navigation & Onglets** : Consulter l'arborescence des rubriques abonnés, réordonner les onglets, masquer ou ajouter une page.
      3. **🧩 3. Blocs d'Accueil & Contenus** : Ajouter, modifier ou réorganiser les blocs de la page d'accueil (vidéos à la une, callouts de réassurance, carrousels, liens rapides).
-4. **Mode Principal (Broker Pro-Pilot) vs Mode Repli Automatique (`www-admin` + `pro-ips`)** :
-   - **Mode Principal (Broker)** : `pro_blocks_client.py` appelle d'abord `https://pro-pilot.propulse-lab.com/api/ai-child/platform/${SITE_SLUG}` avec `PRO_PILOT_WRITE_TOKEN` seul — **aucun mot de passe WordPress ni whitelist `pro-ips` requis**.
-   - **Mode Repli Automatique (`direct`)** : si et seulement si le Broker renvoie `HTTP 410` (`relay_retired`) ou `HTTP 503` (`broker_unconfigured`) — ou `mode: "local_syntax_only"` sur `/validate` — le client bascule automatiquement sur l'appel direct `https://www-admin.${DOMAIN}/wp-json/ai-child/v1/platform` via Application Password WordPress (`WP_APP_USER_<SITE_UPPER>` / `WP_APP_PASSWORD_<SITE_UPPER>` dans `.env`, puis `WP_APP_USER` / `WP_APP_PASSWORD` si `PARTNER_ID == site.partnerId`, puis `~/.pro-web-static/wp-apps.json`).
+4. **Mode Principal (Jeton court Ed25519 `www-admin`) vs Mode Repli Basic Auth** :
+   - **Mode Principal (`ed25519_bearer`)** : `pro_blocks_client.py` signe directement un jeton `60 s` via `POST /api/ai-child/mint-token` et appelle `https://www-admin.${DOMAIN}/wp-json/ai-child/v1/platform` avec l'en-tête `X-ProPilot-Token` (**zéro mot de passe WordPress**, **zéro appel `410` sur l'ancien relais**).
+   - **Mode Repli Historique (`direct`)** : si le site ne supporte pas encore `X-ProPilot-Token` (`HTTP 401`) ou si `mint-token` est indisponible, le client bascule automatiquement sur l'Application Password WordPress (`WP_APP_USER_<SITE_UPPER>` / `WP_APP_PASSWORD_<SITE_UPPER>` dans `.env`, puis `WP_APP_USER` / `WP_APP_PASSWORD` si `PARTNER_ID == site.partnerId`, puis `~/.pro-web-static/wp-apps.json`). Le relais `/api/ai-child/platform/*` n'est plus appelé par défaut (opt-in `PRO_BLOCKS_USE_RELAY=1` uniquement).
    - En mode repli :
      - Si **`AUTH_MISSING`** remonte : ne **jamais** lancer de saisie masquée ou bloquante dans le terminal ; demander calmement à l'utilisateur dans le chat son identifiant et son Application Password WordPress pour ce site (en lui fournissant le lien direct en 1 clic `https://www-admin.${DOMAIN}/wp-admin/profile.php#application-passwords-section` pour générer le mot de passe d'application, puis en l'enregistrant localement en `0600` dans `~/.pro-web-static/wp-apps.json` sans réafficher le secret).
      - Si **`WAF_PRO_IPS_BLOCKED`** (`HTTP 500` + `server: AmazonS3`) remonte : inviter l'utilisateur à ouvrir **`https://pro-ips.propulse-lab.com`** pour autoriser son adresse IP actuelle, puis réessayer.
@@ -388,9 +388,10 @@ def main():
     env = load_dotenv()
     clean_domain = re.sub(r"^www\.", "", domain.lower())
     base_url = f"https://www-admin.{clean_domain}/wp-json/ai-child/v1/platform"
+    use_relay = env.get("PRO_BLOCKS_USE_RELAY") == "1"
 
     if action == "preflight":
-        res = try_broker("preflight", slug, env)
+        res = try_broker("preflight", slug, env) if use_relay else None
         if res is not None:
             st, body = res
             if st != 200:
@@ -404,7 +405,7 @@ def main():
         return
 
     if action == "get":
-        res = try_broker("get", slug, env)
+        res = try_broker("get", slug, env) if use_relay else None
         if res is not None:
             mode, (st, body) = "broker", res
         else:
@@ -435,7 +436,7 @@ def main():
         nav_err = detect_destructive_nav(payload["platform"], fresh)
         if nav_err:
             raise SystemExit(f"DESTRUCTIVE_NAV_BLOCKED ({nav_err}): suppression ou réduction >50% de la navigation refusée.")
-        res = try_broker(action, slug, env, raw_bytes)
+        res = try_broker(action, slug, env, raw_bytes) if use_relay else None
         if res is not None:
             st, body = res
         else:

@@ -1,6 +1,6 @@
 ---
 name: pro-web
-version: "2.1.10"
+version: "2.1.11"
 description: Creation, retouche et publication d'objets web sur Pro Web via l'API officielle et lecture live du depot partenaire sur GitHub.
 ---
 
@@ -21,7 +21,7 @@ MANIFEST_URL = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/
 LOADER_BASE = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/_loaders"
 SKILL_NAME = "pro-web"
 LOCAL_PATH = f".claude/commands/{SKILL_NAME}.md"
-CURRENT_VERSION = "2.1.10"
+CURRENT_VERSION = "2.1.11"
 LIVE_MARKER = "!" + "`curl -fsSL https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/"
 unq = lambda v: v[1:-1] if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"') else v
 
@@ -170,11 +170,14 @@ Avant toute génération ou publication :
        "https://pro-pilot.propulse-lab.com/api/repo?path=skills/pro-web/variables.md"
      ```
    - En mode multi-partenaires (compte d'équipe transverse), ajouter `&partner=<slug>` (résolu dynamiquement selon l'organisation cible, ex. `mon-partenaire`).
-   - Fichiers à lire systématiquement avant de produire du HTML :
-     - `skills/pro-web/variables.md` : table `(domainName, websiteId)`, `partnerId`, conteneur GTM et URL BDC.
-     - `skills/pro-web/specificites.md` et `skills/pro-web/erreurs-connues.md` : règles éditoriales, tracking et pièges mesurés chez ce partenaire.
-     - `donnees-business/design-system.md` : charte visuelle (couleurs, typographies, composants).
-     - `donnees-business` (listing dossier) puis `donnees-business/<sku>/fiche-produit.md` : titre, promesse, tarifs, mentions légales. Si un champ requis porte `[À COMPLÉTER]`, poser la question à l'utilisateur avant toute génération.
+   - **Sobriété en tokens & questions de brief d'abord** :
+     - Si l'utilisateur n'a pas encore précisé son besoin (produit/page, promesse, CTA, domaine cible), poser ces questions concises **d'abord**, avant d'explorer le dépôt.
+     - Ne lire que les passages nécessaires au domaine et au SKU ciblés (sans lister ni parcourir tout le dépôt) :
+       - `skills/pro-web/variables.md` (uniquement la ligne/section du domaine cible : `websiteId`, `partnerId`, GTM et BDC).
+       - `donnees-business/design-system.md` (charte visuelle du partenaire).
+       - `skills/pro-web/specificites.md` et `skills/pro-web/erreurs-connues.md` (règles éditoriales, tracking et pièges du partenaire).
+       - `donnees-business/<sku>/fiche-produit.md` **uniquement si un produit/SKU est identifié** (ne lister le dossier `donnees-business` qu'en cas de SKU inconnu). Si un champ requis porte `[À COMPLÉTER]`, poser la question à l'utilisateur avant toute génération.
+     - Garder des réponses courtes, sans récapitulatifs redondants.
 
 ---
 
@@ -224,18 +227,17 @@ Toute page HTML (`PAGE`) publiée sur Pro Web doit inclure ou conserver intacts 
 
 ### Action A — Créer, retoucher et publier un objet (`PAGE` ou `DOCUMENT`)
 
-1. **Résolution de `EFFECTIVE_PRO_WEB_KEY` & Contrôle pré-vol (`GET /objects/list/{websiteId}`)** :
+1. **Résolution de `EFFECTIVE_PRO_WEB_KEY` & Contrôle léger de collision sur la `key` cible** :
    ```bash
    EFFECTIVE_PRO_WEB_KEY="${PRO_WEB_API_KEY:-}"
    if [ -z "$EFFECTIVE_PRO_WEB_KEY" ] && [ -n "${PARTNER_ID:-}" ]; then
      EFFECTIVE_PRO_WEB_KEY="$(printenv "PRO_WEB_API_KEY_${PARTNER_ID}" 2>/dev/null || true)"
      case "$PARTNER_ID" in 6|8|9|13|16|18|19|22) [ -n "$EFFECTIVE_PRO_WEB_KEY" ] || EFFECTIVE_PRO_WEB_KEY="${PRO_WEB_API_KEY_9:-}" ;; esac
    fi
-   curl -sS "${PRO_WEB_PUBLIC_API_URL:-https://api-pro-web.propulse-lab.com}/objects/list/${WEBSITE_ID}?partnerId=${PARTNER_ID}&limit=1000" \
-     -H "x-api-key: ${EFFECTIVE_PRO_WEB_KEY}"
+   curl -sI -m 10 "https://${DOMAIN_NAME}/${KEY}" | head -n 5
    ```
-   - La réponse peut être doublement encodée en JSON (`d = json.loads(body); d = json.loads(d) if isinstance(d, str) else d`).
-   - Le listing étant plafonné (`limit` max `1000`, `500` par défaut, paramètre `skip` ignoré), si le résultat atteint `>= 1000` entrées, vérifier également l'existence de la clé via `curl -sI "https://${DOMAIN_NAME}/${KEY}"` (sur `STATIC` hors `/`, `200`/`301`/`302` = clé occupée, `404`/`500` sans slash final suggère absente en vérifiant aussi `<key>/index.html` si historique ; sur `BLOG`/`PREMIUM`, seul `404` = libre et `500` = erreur serveur → STOP).
+   - Par défaut, vérifier **uniquement** si la `key` cible existe déjà par `curl -sI "https://${DOMAIN_NAME}/${KEY}"` (sur `STATIC` hors `/`, `200`/`301`/`302` = clé occupée, `404`/`500` sans slash final suggère absente en vérifiant aussi `<key>/index.html` si historique ; sur `BLOG`/`PREMIUM`, seul `404` = libre et `500` = erreur serveur → STOP).
+   - **Ne pas appeler `GET /objects/list/${WEBSITE_ID}?limit=1000` avant chaque création/retouche** : réserver `GET /objects/list` aux recherches/inventaires explicites (Action B), en filtrant en Python sans afficher le JSON brut complet.
    - Si la `key` existe déjà, avertir l'utilisateur qu'il s'agit d'une mise à jour (prévenir en cas de cache CloudFront actif sur la même `key`) et sauvegarder la version en ligne dans `.tmp/backups/` avant toute écriture.
 
 2. **Aperçu local éphémère & Validation Humaine (STOP obligatoire)** :
