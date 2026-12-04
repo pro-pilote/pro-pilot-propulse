@@ -19,5 +19,7 @@ Applique directement la compétence locale correspondante dès que l'intention c
   - Si un repli direct demande un identifiant/mot de passe WordPress (`AUTH_MISSING`), ne lance jamais de saisie masquée ou bloquante dans le terminal : demande calmement à l'utilisateur dans le chat son identifiant et son Application Password WordPress.
 - **Page web HTML, document PDF ou média Pro Web** :
   - Dès que l'utilisateur souhaite créer, modifier, prévisualiser ou publier une page web ou un document $\rightarrow$ **lire et appliquer `.claude/commands/pro-web.md`** (`/pro-web`).
+- **Page premium Pro Fulfi (`video` / `revue`, règles ARMember, email)** :
+  - Dès que l'utilisateur souhaite créer, modifier ou supprimer une page premium Pro Fulfi (ou si `.claude/commands/pro-fulfi.md` est présent et que la demande porte sur un webinaire/replay/revue Pro Fulfi) $\rightarrow$ **lire et appliquer `.claude/commands/pro-fulfi.md`** (`/pro-fulfi`).
 - **Règle métier, correction ou retour d'expérience** :
   - Dès que l'utilisateur saisit `/learn` (même si la slash-command n'est pas encore indexée dans la session ou entre en collision) ou formule *« bilan de session »*, *« retiens »*, *« note »*, *« apprends »*, une règle métier ou une correction de résultat $\rightarrow$ **lire et appliquer `.claude/commands/learn.md`** (ou charger directement `https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/learn/SKILL.md` si `.claude/commands/learn.md` contient un chargeur dynamique).

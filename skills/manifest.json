@@ -23,6 +23,15 @@
       ],
       "path": "skills/pro-blocks/SKILL.md",
       "summary": "Consulter, valider et modifier la structure et les blocs des espaces membres"
+    },
+    "pro-fulfi": {
+      "version": "1.0.0",
+      "status": "opt_in",
+      "eligible_partner_ids": [
+        2
+      ],
+      "path": "skills/pro-fulfi/SKILL.md",
+      "summary": "Créer, modifier et supprimer des pages premium Pro Fulfi (WordPress + Mongo + Email) via le Broker"
     }
   }
 }
