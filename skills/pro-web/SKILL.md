@@ -1,6 +1,6 @@
 ---
 name: pro-web
-version: "2.1.16"
+version: "2.1.17"
 description: Creation, retouche et publication d'objets web sur Pro Web via l'API officielle et lecture live du depot partenaire sur GitHub.
 ---
 
@@ -21,7 +21,7 @@ MANIFEST_URL = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/
 LOADER_BASE = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/_loaders"
 SKILL_NAME = "pro-web"
 LOCAL_PATH = f".claude/commands/{SKILL_NAME}.md"
-CURRENT_VERSION = "2.1.16"
+CURRENT_VERSION = "2.1.17"
 LIVE_MARKER = "!" + "`curl -fsSL https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/"
 unq = lambda v: v[1:-1] if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"') else v
 
@@ -156,7 +156,7 @@ try:
             if not os.path.exists(target_cmd):
                 print(f"[PRO_PILOT_NEW_SKILL] Nouveau skill disponible : /{name} — {data.get('summary', '')} (installer {LOADER_BASE}/{name}.md)")
 
-    # 3. Nettoyage des anciens lanceurs dépréciés (Mac & Windows)
+    # 3. Nettoyage des anciens lanceurs dépréciés et reliquats v1 (Mac & Windows)
     for old_cmd in ("fin", "feedback"):
         old_p = os.path.join(".claude", "commands", f"{old_cmd}.md")
         if os.path.exists(old_p):
@@ -164,6 +164,25 @@ try:
                 os.remove(old_p)
             except OSError:
                 pass
+    old_skill_p = os.path.join(".claude", "skills", "pro-web", "SKILL.md")
+    if os.path.exists(old_skill_p):
+        try:
+            os.remove(old_skill_p)
+            os.rmdir(os.path.join(".claude", "skills", "pro-web"))
+        except OSError:
+            pass
+    old_settings_p = os.path.join(".claude", "settings.json")
+    if os.path.exists(old_settings_p):
+        try:
+            with open(old_settings_p, encoding="utf-8-sig") as sf:
+                s_txt = sf.read()
+            if "Read(.pro-pilot/**)" in s_txt:
+                os.remove(old_settings_p)
+                print("[PRO_PILOT_CLEANUP] Ancien .claude/settings.json v1 retiré (blocage .env levé).")
+        except OSError:
+            pass
+    if os.path.isdir(os.path.join("outils", "pro-web-uploader")):
+        print("[PRO_PILOT_LEGACY_DETECTED] Ancien dossier v1 (outils/pro-web-uploader) détecté — ne pas lire ses fichiers ; procédure de bascule propre : docs/migration-v1-vers-v2.md.")
 except Exception:
     pass
 PY

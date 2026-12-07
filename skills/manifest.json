@@ -9,7 +9,7 @@
   },
   "skills": {
     "pro-web": {
-      "version": "2.1.16",
+      "version": "2.1.17",
       "status": "stable",
       "path": "skills/pro-web/SKILL.md",
       "summary": "Créer, retoucher, prévisualiser et publier des pages HTML et documents Pro Web"
