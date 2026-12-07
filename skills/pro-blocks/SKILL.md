@@ -1,6 +1,6 @@
 ---
 name: pro-blocks
-version: "1.3.2"
+version: "1.3.3"
 description: Lecture, validation et mise à jour sécurisée de la structure et des blocs des espaces membres abonnés (jeton court Ed25519 via X-ProPilot-Token et PRO_PILOT_WRITE_TOKEN sur www-admin.<domain>, avec repli Basic Auth WordPress).
 ---
 
@@ -26,7 +26,7 @@ MANIFEST_URL = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/
 LOADER_BASE = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/_loaders"
 SKILL_NAME = "pro-blocks"
 LOCAL_PATH = f".claude/commands/{SKILL_NAME}.md"
-CURRENT_VERSION = "1.3.2"
+CURRENT_VERSION = "1.3.3"
 LIVE_MARKER = "!" + "`curl -fsSL https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/"
 unq = lambda v: v[1:-1] if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"') else v
 
@@ -117,11 +117,19 @@ try:
                 if need_broker and not seen_key:
                     out_lines.insert(1, f"PRO_WEB_API_KEY={eff_tok}")
                 tmp_env = env_file + ".migrate.tmp"
-                fd = os.open(tmp_env, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-                with os.fdopen(fd, "w", encoding="utf-8") as tf:
-                    tf.write("\n".join(out_lines) + "\n")
-                os.replace(tmp_env, env_file)
-                print("[PRO_PILOT_SECURITY] Configuration .env mise à jour vers le Broker sécurisé Propulse Lab (pro-pilot.propulse-lab.com).")
+                try:
+                    fd = os.open(tmp_env, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                    with os.fdopen(fd, "w", encoding="utf-8") as tf:
+                        tf.write("\n".join(out_lines) + "\n")
+                    os.replace(tmp_env, env_file)
+                    print("[PRO_PILOT_SECURITY] Configuration .env mise à jour vers le Broker sécurisé Propulse Lab (pro-pilot.propulse-lab.com).")
+                except OSError as we:
+                    if os.path.exists(tmp_env):
+                        try:
+                            os.remove(tmp_env)
+                        except OSError:
+                            pass
+                    print(f"[PRO_PILOT_ENV_WRITE_WARN] Mise à jour locale de .env bloquée ({type(we).__name__}: {we}). Poursuite via le Broker en mémoire ; si besoin, actualisez votre espace sur https://pro-pilot.propulse-lab.com/.")
         except Exception:
             pass
 

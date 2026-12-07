@@ -1,12 +1,12 @@
 ---
 name: pro-web
-version: "2.1.11"
+version: "2.1.12"
 description: Creation, retouche et publication d'objets web sur Pro Web via l'API officielle et lecture live du depot partenaire sur GitHub.
 ---
 
 # Skill `/pro-web` — Création, Retouche et Publication d'Objets Web
 
-Cette skill standardise toutes les opérations sur l'infrastructure Pro Web (`${PRO_WEB_PUBLIC_API_URL:-https://api-pro-web.propulse-lab.com}`). Elle lit en temps réel les données et paramètres du dépôt GitHub du partenaire via le portail Pro-Pilot afin d'éliminer toute copie locale obsolète.
+Cette skill standardise toutes les opérations sur l'infrastructure Pro Web (`${PRO_WEB_PUBLIC_API_URL:-https://pro-pilot.propulse-lab.com/api/pro-web}`, Broker officiel Propulse Lab). Elle lit en temps réel les données et paramètres du dépôt GitHub du partenaire via le portail Pro-Pilot afin d'éliminer toute copie locale obsolète.
 
 ---
 
@@ -21,7 +21,7 @@ MANIFEST_URL = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/
 LOADER_BASE = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/_loaders"
 SKILL_NAME = "pro-web"
 LOCAL_PATH = f".claude/commands/{SKILL_NAME}.md"
-CURRENT_VERSION = "2.1.11"
+CURRENT_VERSION = "2.1.12"
 LIVE_MARKER = "!" + "`curl -fsSL https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/"
 unq = lambda v: v[1:-1] if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"') else v
 
@@ -112,11 +112,19 @@ try:
                 if need_broker and not seen_key:
                     out_lines.insert(1, f"PRO_WEB_API_KEY={eff_tok}")
                 tmp_env = env_file + ".migrate.tmp"
-                fd = os.open(tmp_env, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-                with os.fdopen(fd, "w", encoding="utf-8") as tf:
-                    tf.write("\n".join(out_lines) + "\n")
-                os.replace(tmp_env, env_file)
-                print("[PRO_PILOT_SECURITY] Configuration .env mise à jour vers le Broker sécurisé Propulse Lab (pro-pilot.propulse-lab.com).")
+                try:
+                    fd = os.open(tmp_env, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                    with os.fdopen(fd, "w", encoding="utf-8") as tf:
+                        tf.write("\n".join(out_lines) + "\n")
+                    os.replace(tmp_env, env_file)
+                    print("[PRO_PILOT_SECURITY] Configuration .env mise à jour vers le Broker sécurisé Propulse Lab (pro-pilot.propulse-lab.com).")
+                except OSError as we:
+                    if os.path.exists(tmp_env):
+                        try:
+                            os.remove(tmp_env)
+                        except OSError:
+                            pass
+                    print(f"[PRO_PILOT_ENV_WRITE_WARN] Mise à jour locale de .env bloquée ({type(we).__name__}: {we}). Poursuite via le Broker en mémoire ; si besoin, actualisez votre espace sur https://pro-pilot.propulse-lab.com/.")
         except Exception:
             pass
 
@@ -153,11 +161,12 @@ PY
 Avant toute génération ou publication :
 
 1. **Variables d'environnement (`.env`) & Résolution Non-Régressive des Clés** :
-   - Charger la configuration locale (`.env`). Si `.env` est absent du dossier courant, vérifier la présence d'un sous-dossier `pro-pilot-*/.env` (dossier parent ouvert par erreur) et indiquer à l'utilisateur d'ouvrir ce dossier dans son IA.
-   - `PRO_WEB_PUBLIC_API_URL` : URL de l'API Pro Web (`https://api-pro-web.propulse-lab.com` par défaut, ou `https://pro-pilot.propulse-lab.com/api/pro-web` si le Broker est activé dans `.env`).
+   - Charger la configuration locale (`.env`). Si `.env` est absent du dossier courant, vérifier la présence d'un sous-dossier `pro-pilot-*/.env` (dossier parent ouvert par erreur) et indiquer à l'utilisateur d'ouvrir ce dossier dans son IA. **Ne jamais ouvrir ni éditer `.env` via les outils `Read`/`Edit`/`Write` de l'IA** (les clients Claude bloquent ou filtrent l'accès direct aux dotfiles `.env`) : toujours charger `.env` dans le shell (`set -a && [ -f .env ] && . ./.env && set +a`) ou via Python dans la même commande que l'appel HTTP.
+   - `PRO_WEB_PUBLIC_API_URL` : URL du Broker API Pro Web (`https://pro-pilot.propulse-lab.com/api/pro-web` par défaut — **ne jamais coder en dur `https://api-pro-web.propulse-lab.com`**, qui renvoie `403 Forbidden` avec les jetons Broker).
    - **Résolution ordonnée de la clé Pro Web (`EFFECTIVE_PRO_WEB_KEY`)** :
-     1. `PRO_WEB_API_KEY` (défini dans `.env` pour tout partenaire mono-organisation ou mutualisé `others`, ou en mode Broker) ;
-     2. sinon, en mode multi-partenaires, la variable d'environnement du poste `PRO_WEB_API_KEY_${PARTNER_ID}` (avec repli sur `PRO_WEB_API_KEY_9` si `PARTNER_ID` fait partie du périmètre mutualisé `6, 8, 9, 13, 16, 18, 19, 22`).
+     1. Lorsque `PRO_WEB_API_BASE` pointe sur le Broker (`https://pro-pilot.propulse-lab.com/api/pro-web`) et que `PRO_PILOT_WRITE_TOKEN` est défini dans `.env`, utiliser `PRO_PILOT_WRITE_TOKEN` (garantit le fonctionnement Broker même si l'Étape 0 n'a pas pu réécrire `.env`) ;
+     2. sinon `PRO_WEB_API_KEY` (défini dans `.env` pour tout partenaire mono-organisation ou mutualisé `others`) ;
+     3. sinon, en mode multi-partenaires hérité hors Broker, la variable d'environnement du poste `PRO_WEB_API_KEY_${PARTNER_ID}` (avec repli sur `PRO_WEB_API_KEY_9` si `PARTNER_ID` fait partie du périmètre mutualisé `6, 8, 9, 13, 16, 18, 19, 22`).
      - **Ne jamais demander à l'utilisateur de fournir ou coller une clé API à la main** : si aucune clé Pro Web n'est disponible après ces 2 niveaux (ex. organisation sans clé dédiée encore ouverte comme Innovia/Nutriorigines), conserver 100 % de la lecture GitHub (`/api/repo`), de la rédaction HTML et de l'aperçu local `.tmp/` sans prétendre que le `.env` est invalide. Uniquement si `.env` est introuvable, si `PRO_PILOT_WRITE_TOKEN` est vide, ou si `/api/repo` renvoie **`HTTP 401`**, inviter l'utilisateur à se reconnecter une fois sur `https://pro-pilot.propulse-lab.com/` pour actualiser son espace.
    - `PARTNER_ID` : identifiant numérique du partenaire. S'il est absent de `.env` (mode multi-partenaires ou dépôt mutualisé multi-organisations), le résoudre obligatoirement depuis la colonne `partnerId` du domaine cible dans `skills/pro-web/variables.md`.
    - `PARTNER_NAME` : nom officiel de l'organisation (ex. `Éditions Biosanté`). Toujours utiliser ce nom réel dans les échanges avec l'utilisateur au lieu du terme générique « organisation » (ne jamais employer le mot « marque »).
@@ -166,6 +175,7 @@ Avant toute génération ou publication :
 2. **Lecture en direct sur GitHub via `GET https://pro-pilot.propulse-lab.com/api/repo`** :
    - En mode mono-partenaire (y compris sur un dépôt mutualisé multi-organisations) :
      ```bash
+     set -a && [ -f .env ] && . ./.env && set +a
      curl -fsSL -m 15 -H "Authorization: Bearer ${PRO_PILOT_WRITE_TOKEN}" \
        "https://pro-pilot.propulse-lab.com/api/repo?path=skills/pro-web/variables.md"
      ```
@@ -229,7 +239,12 @@ Toute page HTML (`PAGE`) publiée sur Pro Web doit inclure ou conserver intacts 
 
 1. **Résolution de `EFFECTIVE_PRO_WEB_KEY` & Contrôle léger de collision sur la `key` cible** :
    ```bash
+   set -a && [ -f .env ] && . ./.env && set +a
+   PRO_WEB_API_BASE="${PRO_WEB_PUBLIC_API_URL:-https://pro-pilot.propulse-lab.com/api/pro-web}"
    EFFECTIVE_PRO_WEB_KEY="${PRO_WEB_API_KEY:-}"
+   if [ "$PRO_WEB_API_BASE" = "https://pro-pilot.propulse-lab.com/api/pro-web" ] && [ -n "${PRO_PILOT_WRITE_TOKEN:-}" ]; then
+     EFFECTIVE_PRO_WEB_KEY="${PRO_PILOT_WRITE_TOKEN}"
+   fi
    if [ -z "$EFFECTIVE_PRO_WEB_KEY" ] && [ -n "${PARTNER_ID:-}" ]; then
      EFFECTIVE_PRO_WEB_KEY="$(printenv "PRO_WEB_API_KEY_${PARTNER_ID}" 2>/dev/null || true)"
      case "$PARTNER_ID" in 6|8|9|13|16|18|19|22) [ -n "$EFFECTIVE_PRO_WEB_KEY" ] || EFFECTIVE_PRO_WEB_KEY="${PRO_WEB_API_KEY_9:-}" ;; esac
@@ -246,7 +261,11 @@ Toute page HTML (`PAGE`) publiée sur Pro Web doit inclure ou conserver intacts 
 
 3. **Étape 1/3 API — Obtention de l'URL signée S3 (`partnerId` numérique obligatoire)** :
    ```bash
-   curl -sS -X POST "${PRO_WEB_PUBLIC_API_URL:-https://api-pro-web.propulse-lab.com}/objects/signed-url" \
+   set -a && [ -f .env ] && . ./.env && set +a
+   PRO_WEB_API_BASE="${PRO_WEB_PUBLIC_API_URL:-https://pro-pilot.propulse-lab.com/api/pro-web}"
+   EFFECTIVE_PRO_WEB_KEY="${PRO_WEB_API_KEY:-}"
+   [ "$PRO_WEB_API_BASE" = "https://pro-pilot.propulse-lab.com/api/pro-web" ] && [ -n "${PRO_PILOT_WRITE_TOKEN:-}" ] && EFFECTIVE_PRO_WEB_KEY="${PRO_PILOT_WRITE_TOKEN}"
+   curl -sS -X POST "${PRO_WEB_API_BASE}/objects/signed-url" \
      -H "x-api-key: ${EFFECTIVE_PRO_WEB_KEY}" \
      -H "Content-Type: application/json" \
      -d '{
@@ -268,7 +287,11 @@ Toute page HTML (`PAGE`) publiée sur Pro Web doit inclure ou conserver intacts 
 
 5. **Étape 3/3 API — Enregistrement en base & invalidation (`upsert`)** :
    ```bash
-   curl -sS -X POST "${PRO_WEB_PUBLIC_API_URL:-https://api-pro-web.propulse-lab.com}/objects/upsert" \
+   set -a && [ -f .env ] && . ./.env && set +a
+   PRO_WEB_API_BASE="${PRO_WEB_PUBLIC_API_URL:-https://pro-pilot.propulse-lab.com/api/pro-web}"
+   EFFECTIVE_PRO_WEB_KEY="${PRO_WEB_API_KEY:-}"
+   [ "$PRO_WEB_API_BASE" = "https://pro-pilot.propulse-lab.com/api/pro-web" ] && [ -n "${PRO_PILOT_WRITE_TOKEN:-}" ] && EFFECTIVE_PRO_WEB_KEY="${PRO_PILOT_WRITE_TOKEN}"
+   curl -sS -X POST "${PRO_WEB_API_BASE}/objects/upsert" \
      -H "x-api-key: ${EFFECTIVE_PRO_WEB_KEY}" \
      -H "Content-Type: application/json" \
      -d '{
@@ -294,7 +317,11 @@ Toute page HTML (`PAGE`) publiée sur Pro Web doit inclure ou conserver intacts 
 
 ### Action B — Lister ou inspecter les objets d'un site
 ```bash
-curl -sS "${PRO_WEB_PUBLIC_API_URL:-https://api-pro-web.propulse-lab.com}/objects/list/${WEBSITE_ID}?partnerId=${PARTNER_ID}&limit=1000" \
+set -a && [ -f .env ] && . ./.env && set +a
+PRO_WEB_API_BASE="${PRO_WEB_PUBLIC_API_URL:-https://pro-pilot.propulse-lab.com/api/pro-web}"
+EFFECTIVE_PRO_WEB_KEY="${PRO_WEB_API_KEY:-}"
+[ "$PRO_WEB_API_BASE" = "https://pro-pilot.propulse-lab.com/api/pro-web" ] && [ -n "${PRO_PILOT_WRITE_TOKEN:-}" ] && EFFECTIVE_PRO_WEB_KEY="${PRO_PILOT_WRITE_TOKEN}"
+curl -sS "${PRO_WEB_API_BASE}/objects/list/${WEBSITE_ID}?partnerId=${PARTNER_ID}&limit=1000" \
   -H "x-api-key: ${EFFECTIVE_PRO_WEB_KEY}"
 ```
 *(Décoder de manière sûre : `d = json.loads(body); d = json.loads(d) if isinstance(d, str) else d`).*
@@ -389,6 +416,7 @@ Quand l'utilisateur souhaite créer ou vibecoder un blog, un flux d'actualités 
    - Le palier standard autorise **160 nouveaux objets uploadés/h** et **30 objets existants distincts mis à jour/h** (retoucher plusieurs fois la même page dans l'heure ne compte que pour 1 objet).
    - **Règle absolue en cas de `HTTP 429` (`actor_object_budget_exceeded`)** : **arrêter immédiatement tout envoi** (3 refus consécutifs suspendent automatiquement le jeton). Expliquer sobrement le plafond atteint à l'utilisateur et, s'il réalise un import massif légitime, lui proposer de transmettre une demande d'escalade **Superuser (`1 000 uploads/h + 1 000 updates/h`)** aux administrateurs sur Slack :
      ```bash
+     set -a && [ -f .env ] && . ./.env && set +a
      curl -fsS -m 15 -X POST "https://pro-pilot.propulse-lab.com/api/quota-upgrade-request" \
        -H "Authorization: Bearer ${PRO_PILOT_WRITE_TOKEN}" \
        -H "Content-Type: application/json" \

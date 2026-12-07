@@ -4,7 +4,7 @@ Tu opères dans un dossier local **Pro-Pilot** (`pro-pilot-<slug>/` ou `pro-pilo
 
 ## 1. Initialisation & Configuration
 
-- Charge `.env` (`PRO_PILOT_WRITE_TOKEN`, `PARTNER_ID`, `PARTNER_NAME`).
+- Charge `.env` (`PRO_PILOT_WRITE_TOKEN`, `PARTNER_ID`, `PARTNER_NAME`) côté shell (`set -a && [ -f .env ] && . ./.env && set +a`) ou via Python — ne jamais ouvrir ni éditer `.env` avec les outils `Read`/`Edit`/`Write` de l'IA.
 - Suis les instructions de `https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/ROUTER.md` (ou du prompt de démarrage).
 - **Ne jamais demander de clé Pro-Pilot à la main** : si un appel au portail renvoie `HTTP 401`, invite l'utilisateur à se reconnecter une fois sur `https://pro-pilot.propulse-lab.com/` pour actualiser son espace.
 - **Ne jamais afficher de secrets ou jetons** issus de `.env` ou `~/.pro-web-static/wp-apps.json`.

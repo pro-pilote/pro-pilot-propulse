@@ -5,7 +5,7 @@
 Dès l'initialisation de la session (avant toute demande de l'utilisateur) :
 
 1. **Découverte de l'environnement (`Project-Aware Context`)** :
-   - Charger la configuration locale : vérifier la présence du fichier `.env` dans le dossier courant. Si `.env` est absent, vérifier s'il existe dans un sous-dossier `pro-pilot-*/.env` (l'utilisateur a probablement ouvert le dossier parent) et le guider sobrement pour ouvrir ce sous-dossier dans son IA.
+   - Charger la configuration locale : vérifier la présence du fichier `.env` dans le dossier courant côté shell (`set -a && [ -f .env ] && . ./.env && set +a`) ou Python — **ne jamais ouvrir ni éditer `.env` via les outils `Read`/`Edit`/`Write` de l'IA**. Si `.env` est absent, vérifier s'il existe dans un sous-dossier `pro-pilot-*/.env` (l'utilisateur a probablement ouvert le dossier parent) et le guider sobrement pour ouvrir ce sous-dossier dans son IA.
    - **Validation non-régressive du `.env` (tous modes : mono, mutualisé `others`, sans clé Pro Web dédiée, `multi`)** :
      - Le `.env` est **valide** dès lors que `PRO_PILOT_WRITE_TOKEN` est renseigné (en mode `multi` ou pour une organisation sans clé Pro Web dédiée comme Biovancia/Cilumine/NutraZenith, l'absence de `PRO_WEB_API_KEY` dans `.env` est normale).
      - En mode `multi`, pour publier sur Pro Web S3, utiliser `PRO_WEB_API_KEY` (si défini dans `.env`) sinon la variable d'environnement du poste `PRO_WEB_API_KEY_<PARTNER_ID>` (ou `PRO_WEB_API_KEY_9` pour les entités mutualisées `6, 8, 9, 13, 16, 18, 19, 22`).
