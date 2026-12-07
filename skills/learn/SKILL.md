@@ -1,6 +1,6 @@
 ---
 name: learn
-version: "2.2.8"
+version: "2.2.9"
 description: Apprentissage continu, enregistrement immédiat de règles et bilan rétrospectif complet de session dans donnees-business/_inbox/ sur GitHub via le portail Pro-Pilot.
 ---
 
@@ -22,7 +22,7 @@ MANIFEST_URL = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/
 LOADER_BASE = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/_loaders"
 SKILL_NAME = "learn"
 LOCAL_PATH = f".claude/commands/{SKILL_NAME}.md"
-CURRENT_VERSION = "2.2.8"
+CURRENT_VERSION = "2.2.9"
 LIVE_MARKER = "!" + "`curl -fsSL https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/"
 unq = lambda v: v[1:-1] if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"') else v
 
@@ -125,7 +125,7 @@ try:
                             os.remove(tmp_env)
                         except OSError:
                             pass
-                    print(f"[PRO_PILOT_ENV_WRITE_WARN] Mise à jour locale de .env bloquée ({type(we).__name__}: {we}). Poursuite via le Broker en mémoire ; si besoin, actualisez votre espace sur https://pro-pilot.propulse-lab.com/.")
+                    print(f"[PRO_PILOT_ENV_WRITE_WARN] Impossible de mettre à jour .env sur disque ({type(we).__name__}: {we}). Les appels suivants reliront le .env existant ; en cas de 401 ou 403, reconnectez-vous une fois sur https://pro-pilot.propulse-lab.com/.")
         except Exception:
             pass
 
