@@ -1,6 +1,6 @@
 ---
 name: learn
-version: "2.2.9"
+version: "2.2.10"
 description: Apprentissage continu, enregistrement immédiat de règles et bilan rétrospectif complet de session dans donnees-business/_inbox/ sur GitHub via le portail Pro-Pilot.
 ---
 
@@ -22,7 +22,7 @@ MANIFEST_URL = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/
 LOADER_BASE = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/_loaders"
 SKILL_NAME = "learn"
 LOCAL_PATH = f".claude/commands/{SKILL_NAME}.md"
-CURRENT_VERSION = "2.2.9"
+CURRENT_VERSION = "2.2.10"
 LIVE_MARKER = "!" + "`curl -fsSL https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/"
 unq = lambda v: v[1:-1] if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"') else v
 
@@ -93,7 +93,7 @@ try:
                         eff_tok = ""
             is_multi = bool(claims.get("is_multi") or str(claims.get("pid") or "") == "multi")
             broker_url = "https://pro-pilot.propulse-lab.com/api/pro-web"
-            need_broker = bool(eff_tok) and (bool(cur_api_key) or is_multi or local_pid in (10, 20)) and (cur_api_url != broker_url or cur_api_key != eff_tok)
+            need_broker = bool(eff_tok) and (bool(cur_api_key) or is_multi) and (cur_api_url != broker_url or cur_api_key != eff_tok)
             if eff_tok and (eff_tok != cur_tok or need_broker):
                 out_lines, seen_url, seen_key = [], False, False
                 for line in env_raw.splitlines():
@@ -140,7 +140,7 @@ try:
             if not os.path.exists(target_cmd):
                 print(f"[PRO_PILOT_NEW_SKILL] Nouveau skill disponible : /{name} — {data.get('summary', '')} (installer {LOADER_BASE}/{name}.md)")
 
-    # 3. Nettoyage des anciens lanceurs dépréciés (Mac & Windows)
+    # 3. Nettoyage des anciens lanceurs dépréciés (Mac & Windows) & synchro helper .env partagé
     for old_cmd in ("fin", "feedback"):
         old_p = os.path.join(".claude", "commands", f"{old_cmd}.md")
         if os.path.exists(old_p):
@@ -148,6 +148,18 @@ try:
                 os.remove(old_p)
             except OSError:
                 pass
+    env_sh_path = os.path.join(".claude", "pro-pilot-env.sh")
+    env_sh_ver = "# PRO_PILOT_ENV_SH_VERSION=1.0.0"
+    cur_sh = open(env_sh_path, encoding="utf-8").read() if os.path.exists(env_sh_path) else ""
+    if env_sh_ver not in cur_sh:
+        with urllib.request.urlopen(urllib.request.Request(f"{LOADER_BASE}/pro-pilot-env.sh", headers={"User-Agent": "Pro-Pilot-CLI/2.2"}), timeout=2) as s_resp:
+            new_sh = s_resp.read().decode("utf-8")
+        if env_sh_ver in new_sh:
+            os.makedirs(".claude", exist_ok=True)
+            tmp_sh = env_sh_path + ".tmp"
+            with open(tmp_sh, "w", encoding="utf-8") as sf:
+                sf.write(new_sh)
+            os.replace(tmp_sh, env_sh_path)
 except Exception:
     pass
 PY

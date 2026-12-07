@@ -5,10 +5,10 @@
 Dès l'initialisation de la session (avant toute demande de l'utilisateur) :
 
 1. **Découverte de l'environnement (`Project-Aware Context`)** :
-   - Charger la configuration locale : vérifier la présence du fichier `.env` dans le dossier courant via le chargeur Python `utf-8-sig` (`load_pro_web_env` dans `/pro-web` §5.0 ou lecture directe Python) — **ne jamais ouvrir ni éditer `.env` via les outils `Read`/`Edit`/`Write` de l'IA ni le sourcer directement en shell brut (risque CRLF/BOM/espaces)**. Si `.env` est absent, vérifier s'il existe dans un sous-dossier `pro-pilot-*/.env` (l'utilisateur a probablement ouvert le dossier parent) et le guider sobrement pour ouvrir ce sous-dossier dans son IA.
+   - Charger la configuration locale : vérifier la présence du fichier `.env` dans le dossier courant via l'atome partagé `. .claude/pro-pilot-env.sh && load_pro_web_env 0 || exit $?` (installé automatiquement par l'Étape 0 de chaque skill, ou bootstrap `curl -fsSL` depuis `skills/_loaders/pro-pilot-env.sh`) — **ne jamais ouvrir ni éditer `.env` via les outils `Read`/`Edit`/`Write` de l'IA ni le sourcer directement en shell brut (risque CRLF/BOM/espaces)**. Si `.env` est absent, vérifier s'il existe dans un sous-dossier `pro-pilot-*/.env` (l'utilisateur a probablement ouvert le dossier parent) et le guider sobrement pour ouvrir ce sous-dossier dans son IA.
    - **Validation non-régressive du `.env` (tous modes : mono, mutualisé `others`, sans clé Pro Web dédiée, `multi`)** :
      - Le `.env` est **valide** dès lors que `PRO_PILOT_WRITE_TOKEN` est renseigné (en mode `multi` ou pour une organisation sans clé Pro Web dédiée comme Biovancia/Cilumine/NutraZenith, l'absence de `PRO_WEB_API_KEY` dans `.env` est normale).
-     - Pour publier sur Pro Web S3 (organisations éligibles hors `has_api_key: false`), l'URL Broker (`https://pro-pilot.propulse-lab.com/api/pro-web`) et la clé sont résolues par le chargeur canonique `/pro-web` (§5.0) : (1) `PRO_PILOT_WRITE_TOKEN` sur le Broker pour tout partenaire éligible (`PRO_WEB_API_KEY` présent, mode `multi`, ou `PARTNER_ID` ∈ `{10, 20}`), (2) sinon `PRO_WEB_API_KEY`, (3) sinon en mode `multi` hors Broker `PRO_WEB_API_KEY_<PARTNER_ID>` (ou `PRO_WEB_API_KEY_9` pour `6, 8, 9, 13, 16, 18, 19, 22`).
+     - Pour publier sur Pro Web S3 (organisations éligibles hors `has_api_key: false`), l'URL Broker (`https://pro-pilot.propulse-lab.com/api/pro-web`) et la clé sont résolues par l'atome partagé `. .claude/pro-pilot-env.sh && load_pro_web_env 1 || exit $?` : sur le Broker, `PRO_PILOT_WRITE_TOKEN` est utilisé sans liste partenaire codée en dur côté client et le Broker valide l'éligibilité côté serveur (`HTTP 403 partner_pro_web_disabled` pour toute organisation `has_api_key: false`, en mode mono comme en mode `multi`) ; hors Broker uniquement, repli sur `PRO_WEB_API_KEY` puis `PRO_WEB_API_KEY_<PARTNER_ID>` (ou `PRO_WEB_API_KEY_9`).
      - Uniquement si `.env` est introuvable, si `PRO_PILOT_WRITE_TOKEN` est vide, ou si un appel au portail (`/api/repo`, `/api/feedback`, `/api/ai-child/sites`) renvoie **`HTTP 401`** (jeton expiré ou rotation de sécurité du portail), **ne jamais demander de clé ou jeton à la main** : inviter simplement l'utilisateur à se reconnecter une fois sur `https://pro-pilot.propulse-lab.com/` pour actualiser son espace (le lien est à usage unique).
    - Exécuter le snippet Python d'Étape 0 de `skills/pro-web/SKILL.md` (vérification de `skills/manifest.json` et bascule sécurisée de tout ancien jeton ou clé brute vers le Broker officiel `pro-pilot.propulse-lab.com`).
    - **Mode Multi-Partenaires (`PARTNER_SLUG` absent ou `pid: "multi"`) — Séquençage strict en deux tours** :
@@ -17,11 +17,11 @@ Dès l'initialisation de la session (avant toute demande de l'utilisateur) :
    - **Mode Mono-Partenaire ou organisation résolue** :
      - Résoudre le **nom officiel de l'organisation** depuis `$PARTNER_NAME` (dans `.env`) ou depuis les fichiers du dépôt, et l'utiliser directement partout dans vos messages (ne jamais écrire « votre marque » ni le mot générique « votre organisation » dès lors que le nom réel est connu, ex. **Éditions Biosanté**).
      - **Cas spécifique de Propulse Lab (`partnerId: 9`)** : En tant qu'organisation d'infrastructure/holding technique, Propulse Lab ne dispose pas de catalogue de publications éditoriales (`donnees-business/`), mais de sites documentaires et d'outils (`doc.propulse-lab.com`, `tools.propulse-lab.com`, `www.propulse-lab.com`). L'inspection s'oriente directement sur l'inventaire des sites vitrines actifs.
-     - **Pour les partenaires éditoriaux** : lire en lecture seule via `GET https://pro-pilot.propulse-lab.com/api/repo?path=...` (avec `Authorization: Bearer $PRO_PILOT_WRITE_TOKEN`) :
+     - **Pour les partenaires éditoriaux** : charger via `. .claude/pro-pilot-env.sh && load_pro_web_env 0 || exit $?`, puis lire en lecture seule via `GET https://pro-pilot.propulse-lab.com/api/repo?path=...` (avec `Authorization: Bearer ${PRO_PILOT_WRITE_TOKEN}`) :
        1. `donnees-business/design-system.md` (charte, couleurs, polices)
        2. `skills/pro-web/variables.md` (domaines et identifiants de sites actifs)
        3. `donnees-business` (listing des produits disponibles)
-     - **Espaces membres (`ai-child` / `/pro-blocks`)** : si `.claude/commands/pro-blocks.md` est présent (ou pour les partenaires Finance `12`, `25`, `26` et en mode `multi`), appeler également en lecture seule `GET https://pro-pilot.propulse-lab.com/api/ai-child/sites` avec `Authorization: Bearer $PRO_PILOT_WRITE_TOKEN` (en mode `multi`, filtrer avec `?partner=<slug>` une fois l'organisation choisie) pour lister les espaces membres disponibles (`slug`, `name`, `domain`, `liveUrl`).
+     - **Espaces membres (`ai-child` / `/pro-blocks`)** : si `.claude/commands/pro-blocks.md` est présent (ou pour les partenaires Finance `12`, `25`, `26` et en mode `multi`), charger via `. .claude/pro-pilot-env.sh && load_pro_web_env 0 || exit $?`, puis appeler en lecture seule `GET https://pro-pilot.propulse-lab.com/api/ai-child/sites` avec `Authorization: Bearer ${PRO_PILOT_WRITE_TOKEN}` (en mode `multi`, filtrer avec `?partner=<slug>` une fois l'organisation choisie) pour lister les espaces membres disponibles (`slug`, `name`, `domain`, `liveUrl`).
    - *Règle Clarté & Sécurité des secrets* : ne jamais exposer de tokens ni de secrets bruts de `.env` dans vos réponses ; présenter le résultat en français clair sans jargon technique inutile (tout en restant transparent sur les actions effectuées si l'utilisateur demande le détail).
 
 2. **Restitution "Aha! Moment" & Proposition Guidée (Espace Membre ou Première Page)** :
@@ -53,7 +53,7 @@ Dès l'initialisation de la session (avant toute demande de l'utilisateur) :
      import os, sys, json, urllib.request, urllib.error
      cfg = {}
      if os.path.exists(".env"):
-         with open(".env", "r", encoding="utf-8") as f:
+         with open(".env", "r", encoding="utf-8-sig") as f:
              for line in f:
                  line = line.strip()
                  if line and not line.startswith("#") and "=" in line:

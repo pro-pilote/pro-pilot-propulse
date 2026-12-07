@@ -1,12 +1,12 @@
 ---
 name: pro-web
-version: "2.1.13"
+version: "2.1.14"
 description: Creation, retouche et publication d'objets web sur Pro Web via l'API officielle et lecture live du depot partenaire sur GitHub.
 ---
 
 # Skill `/pro-web` — Création, Retouche et Publication d'Objets Web
 
-Cette skill standardise toutes les opérations sur l'infrastructure Pro Web (`${PRO_WEB_PUBLIC_API_URL:-https://pro-pilot.propulse-lab.com/api/pro-web}`, Broker officiel Propulse Lab). Elle lit en temps réel les données et paramètres du dépôt GitHub du partenaire via le portail Pro-Pilot afin d'éliminer toute copie locale obsolète.
+Cette skill standardise toutes les opérations sur l'infrastructure Pro Web (`${PRO_WEB_API_BASE}`, résolu par `.claude/pro-pilot-env.sh` §5.0 vers le Broker officiel Propulse Lab). Elle lit en temps réel les données et paramètres du dépôt GitHub du partenaire via le portail Pro-Pilot afin d'éliminer toute copie locale obsolète.
 
 ---
 
@@ -21,7 +21,7 @@ MANIFEST_URL = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/
 LOADER_BASE = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/_loaders"
 SKILL_NAME = "pro-web"
 LOCAL_PATH = f".claude/commands/{SKILL_NAME}.md"
-CURRENT_VERSION = "2.1.13"
+CURRENT_VERSION = "2.1.14"
 LIVE_MARKER = "!" + "`curl -fsSL https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/"
 unq = lambda v: v[1:-1] if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"') else v
 
@@ -92,7 +92,7 @@ try:
                         eff_tok = ""
             is_multi = bool(claims.get("is_multi") or str(claims.get("pid") or "") == "multi")
             broker_url = "https://pro-pilot.propulse-lab.com/api/pro-web"
-            need_broker = bool(eff_tok) and (bool(cur_api_key) or is_multi or local_pid in (10, 20)) and (cur_api_url != broker_url or cur_api_key != eff_tok)
+            need_broker = bool(eff_tok) and (bool(cur_api_key) or is_multi) and (cur_api_url != broker_url or cur_api_key != eff_tok)
             if eff_tok and (eff_tok != cur_tok or need_broker):
                 out_lines, seen_url, seen_key = [], False, False
                 for line in env_raw.splitlines():
@@ -139,7 +139,7 @@ try:
             if not os.path.exists(target_cmd):
                 print(f"[PRO_PILOT_NEW_SKILL] Nouveau skill disponible : /{name} — {data.get('summary', '')} (installer {LOADER_BASE}/{name}.md)")
 
-    # 3. Nettoyage des anciens lanceurs dépréciés (Mac & Windows)
+    # 3. Nettoyage des anciens lanceurs dépréciés (Mac & Windows) & synchro helper .env partagé
     for old_cmd in ("fin", "feedback"):
         old_p = os.path.join(".claude", "commands", f"{old_cmd}.md")
         if os.path.exists(old_p):
@@ -147,6 +147,18 @@ try:
                 os.remove(old_p)
             except OSError:
                 pass
+    env_sh_path = os.path.join(".claude", "pro-pilot-env.sh")
+    env_sh_ver = "# PRO_PILOT_ENV_SH_VERSION=1.0.0"
+    cur_sh = open(env_sh_path, encoding="utf-8").read() if os.path.exists(env_sh_path) else ""
+    if env_sh_ver not in cur_sh:
+        with urllib.request.urlopen(urllib.request.Request(f"{LOADER_BASE}/pro-pilot-env.sh", headers={"User-Agent": "Pro-Pilot-CLI/2.2"}), timeout=2) as s_resp:
+            new_sh = s_resp.read().decode("utf-8")
+        if env_sh_ver in new_sh:
+            os.makedirs(".claude", exist_ok=True)
+            tmp_sh = env_sh_path + ".tmp"
+            with open(tmp_sh, "w", encoding="utf-8") as sf:
+                sf.write(new_sh)
+            os.replace(tmp_sh, env_sh_path)
 except Exception:
     pass
 PY
@@ -161,13 +173,13 @@ PY
 Avant toute génération ou publication :
 
 1. **Variables d'environnement (`.env`) & Résolution Non-Régressive des Clés** :
-   - Charger la configuration locale (`.env`). Si `.env` est absent du dossier courant, vérifier la présence d'un sous-dossier `pro-pilot-*/.env` (dossier parent ouvert par erreur) et indiquer à l'utilisateur d'ouvrir ce dossier dans son IA. **Ne jamais ouvrir ni éditer `.env` via les outils `Read`/`Edit`/`Write` de l'IA** (les clients Claude bloquent ou filtrent l'accès direct aux dotfiles `.env`) **ni le sourcer directement en shell brut** (risque CRLF/BOM/espaces) : utiliser exclusivement le chargeur Python `utf-8-sig` `load_pro_web_env` (§5.0).
+   - Charger la configuration locale (`.env`). Si `.env` est absent du dossier courant, vérifier la présence d'un sous-dossier `pro-pilot-*/.env` (dossier parent ouvert par erreur) et indiquer à l'utilisateur d'ouvrir ce dossier dans son IA. **Ne jamais ouvrir ni éditer `.env` via les outils `Read`/`Edit`/`Write` de l'IA** (les clients Claude bloquent ou filtrent l'accès direct aux dotfiles `.env`) **ni le sourcer directement en shell brut** (risque CRLF/BOM/espaces) : utiliser exclusivement l'atome partagé `. .claude/pro-pilot-env.sh && load_pro_web_env <0|1>` (§5.0).
    - `PRO_WEB_PUBLIC_API_URL` (normalisée dans `PRO_WEB_API_BASE` sans `/` final par `load_pro_web_env`) : URL du Broker API Pro Web (`https://pro-pilot.propulse-lab.com/api/pro-web` par défaut — **ne jamais coder en dur `https://api-pro-web.propulse-lab.com`**, automatiquement basculée vers le Broker par `load_pro_web_env` car l'URL directe renvoie `403 Forbidden` avec les jetons Broker).
    - **Résolution ordonnée en 3 niveaux de la clé Pro Web (`EFFECTIVE_PRO_WEB_KEY`, effectuée par `load_pro_web_env` §5.0)** :
-     1. Sur le Broker (`https://pro-pilot.propulse-lab.com/api/pro-web`), utiliser `PRO_PILOT_WRITE_TOKEN` **uniquement pour une organisation éligible** (`PRO_WEB_API_KEY` non vide dans `.env`, ou mode `multi`, ou `PARTNER_ID` ∈ `{10, 20}`) — garantit le fonctionnement Broker même si l'Étape 0 n'a pas pu réécrire un `.env` hérité, sans ouvrir d'accès Pro Web aux organisations `has_api_key: false` (`5` Biovancia, `14` Cilumine, `15` NutraZenith, rejetées en `403 partner_pro_web_disabled` côté Broker) ;
+     1. Sur le Broker (`https://pro-pilot.propulse-lab.com/api/pro-web`), utiliser `PRO_PILOT_WRITE_TOKEN` (aucune liste partenaire codée en dur côté client : le Broker vérifie l'éligibilité côté serveur et rejette en `HTTP 403 partner_pro_web_disabled` toute organisation `has_api_key: false` — ex. `5` Biovancia, `14` Cilumine, `15` NutraZenith — en mode mono comme en mode `multi`) ;
      2. sinon `PRO_WEB_API_KEY` (défini dans `.env`, hors Broker) ;
-     3. sinon, en mode multi-partenaires hérité hors Broker, la variable d'environnement du poste `PRO_WEB_API_KEY_${PARTNER_ID}` (avec repli sur `PRO_WEB_API_KEY_9` si `PARTNER_ID` fait partie du périmètre mutualisé `6, 8, 9, 13, 16, 18, 19, 22`).
-     - **Ne jamais demander à l'utilisateur de fournir ou coller une clé API à la main** : si aucune clé Pro Web n'est disponible après ces 3 niveaux (ex. organisation `has_api_key: false` comme Biovancia, Cilumine, NutraZenith — `load_pro_web_env 1` retourne le code `3` `NO_PRO_WEB_KEY`), conserver 100 % de la lecture GitHub (`/api/repo` via `load_pro_web_env 0`), de la rédaction HTML et de l'aperçu local `.tmp/` sans prétendre que le `.env` est invalide. Uniquement si `.env` est introuvable, si `PRO_PILOT_WRITE_TOKEN` est vide (`exit 2`), ou si `/api/repo` renvoie **`HTTP 401`**, inviter l'utilisateur à se reconnecter une fois sur `https://pro-pilot.propulse-lab.com/` pour actualiser son espace.
+     3. sinon, en mode multi-partenaires hérité hors Broker, la variable d'environnement du poste `PRO_WEB_API_KEY_${PARTNER_ID}` (avec repli sur `PRO_WEB_API_KEY_9`).
+     - **Ne jamais demander à l'utilisateur de fournir ou coller une clé API à la main** : si le Broker retourne `HTTP 403 partner_pro_web_disabled` (ou si `load_pro_web_env 1` retourne `exit 3` `NO_PRO_WEB_KEY` hors Broker), conserver 100 % de la lecture GitHub (`/api/repo` via `load_pro_web_env 0`), de la rédaction HTML et de l'aperçu local `.tmp/` sans prétendre que le `.env` est invalide. Uniquement si `.env` est introuvable, si `PRO_PILOT_WRITE_TOKEN` est vide (`exit 2`), ou si `/api/repo` renvoie **`HTTP 401`**, inviter l'utilisateur à se reconnecter une fois sur `https://pro-pilot.propulse-lab.com/` pour actualiser son espace.
    - `PARTNER_ID` : identifiant numérique du partenaire. S'il est absent de `.env` (mode multi-partenaires ou dépôt mutualisé multi-organisations), le résoudre obligatoirement depuis la colonne `partnerId` du domaine cible dans `skills/pro-web/variables.md`.
    - `PARTNER_NAME` : nom officiel de l'organisation (ex. `Éditions Biosanté`). Toujours utiliser ce nom réel dans les échanges avec l'utilisateur au lieu du terme générique « organisation » (ne jamais employer le mot « marque »).
    - `PRO_PILOT_WRITE_TOKEN` : jeton signé permettant de lire en direct le dépôt privé du partenaire (`/api/repo`) et d'enregistrer les retours (`/api/feedback`).
@@ -175,8 +187,7 @@ Avant toute génération ou publication :
 2. **Lecture en direct sur GitHub via `GET https://pro-pilot.propulse-lab.com/api/repo`** :
    - En mode mono-partenaire (y compris sur un dépôt mutualisé multi-organisations) :
      ```bash
-     # Inclure la fonction load_pro_web_env (§5.0) puis :
-     load_pro_web_env 0 || exit $?
+     . .claude/pro-pilot-env.sh && load_pro_web_env 0 || exit $?
      curl -fsSL -m 15 -H "Authorization: Bearer ${PRO_PILOT_WRITE_TOKEN}" \
        "https://pro-pilot.propulse-lab.com/api/repo?path=skills/pro-web/variables.md"
      ```
@@ -236,108 +247,27 @@ Toute page HTML (`PAGE`) publiée sur Pro Web doit inclure ou conserver intacts 
 
 ## 5. Catalogue des Actions
 
-### 5.0 Chargeur Canonique `.env` & Résolution Broker (SSOT)
+### 5.0 Chargeur Canonique `.env` & Résolution Broker (`.claude/pro-pilot-env.sh`)
 
 ```mermaid
 flowchart LR
-  Env[".env (utf-8-sig)"] --> Step0["Étape 0 (migration)"]
-  Step0 --> Load["load_pro_web_env (§5.0)"]
+  Env[".env (utf-8-sig)"] --> Step0["Étape 0 (synchro helper)"]
+  Step0 --> Load[".claude/pro-pilot-env.sh"]
   Load --> Broker["Broker /api/pro-web"]
   Broker --> S3["Pro Web S3"]
 ```
 
-Définir cette fonction unique (tolérante CRLF, BOM UTF-8, espaces/apostrophes, redirection automatique de l'ancienne URL directe et garde fail-closed C9) en tête de chaque commande shell autonome qui lit `/api/repo` (`load_pro_web_env 0`) ou appelle l'API Pro Web (`load_pro_web_env 1`) :
+L'Étape 0 installe automatiquement l'atome partagé [`.claude/pro-pilot-env.sh`](https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/_loaders/pro-pilot-env.sh) (tolérant CRLF, UTF-8 BOM, espaces/apostrophes, redirection automatique de l'ancienne URL directe, détection `python3`/`python`/`py`, et priorité du `PARTNER_ID` déjà défini côté shell en dépôt mutualisé/multi). Chaque commande shell autonome l'appelle en une ligne (`load_pro_web_env 0` pour `/api/repo` ou `/api/quota-upgrade-request` ; `load_pro_web_env 1` pour l'API Pro Web) :
 ```bash
-load_pro_web_env() {
-  _pp_req_key="${1:-1}"
-  _pp_exports="$(REQUIRE_PRO_WEB_KEY="$_pp_req_key" python3 - <<'PY'
-import base64, json, os, shlex, sys
-
-BROKER_URL = "https://pro-pilot.propulse-lab.com/api/pro-web"
-MUTUALIZED = {"6", "8", "9", "13", "16", "18", "19", "22"}
-req_key = os.environ.get("REQUIRE_PRO_WEB_KEY", "1") == "1"
-env_file = "." + "env"
-if not os.path.exists(env_file):
-    print("ENV_MISSING: fichier .env introuvable dans le dossier courant.", file=sys.stderr)
-    sys.exit(2)
-
-cfg = {}
-unq = lambda v: v[1:-1] if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"') else v
-with open(env_file, "r", encoding="utf-8-sig") as f:
-    for raw in f.read().splitlines():
-        s = raw.strip()
-        if not s or s.startswith("#"):
-            continue
-        if s.startswith("export "):
-            s = s[7:].strip()
-        if "=" in s:
-            k, v = s.split("=", 1)
-            cfg[k.strip()] = unq(v.strip())
-
-write_tok = (cfg.get("PRO_PILOT_WRITE_TOKEN") or os.environ.get("PRO_PILOT_WRITE_TOKEN") or "").strip()
-if not write_tok:
-    print("PRO_PILOT_WRITE_TOKEN_MISSING: reconnectez-vous sur https://pro-pilot.propulse-lab.com/.", file=sys.stderr)
-    sys.exit(2)
-
-pid = (cfg.get("PARTNER_ID") or os.environ.get("PARTNER_ID") or "").strip()
-pid_int = int(pid) if pid.isdigit() else None
-claims = {}
-if "." in write_tok:
-    try:
-        b64 = write_tok.split(".", 1)[0]
-        b64 += "=" * ((4 - len(b64) % 4) % 4)
-        claims = json.loads(base64.urlsafe_b64decode(b64).decode("utf-8"))
-    except Exception:
-        claims = {}
-is_multi = bool(claims.get("is_multi") or str(claims.get("pid") or "") == "multi")
-
-raw_url = (cfg.get("PRO_WEB_PUBLIC_API_URL") or os.environ.get("PRO_WEB_PUBLIC_API_URL") or "").strip().rstrip("/")
-if not raw_url or "api-pro-web.propulse-lab.com" in raw_url:
-    api_base = BROKER_URL
-else:
-    api_base = raw_url
-
-raw_key = (cfg.get("PRO_WEB_API_KEY") or os.environ.get("PRO_WEB_API_KEY") or "").strip()
-is_broker = api_base.startswith(BROKER_URL)
-if is_broker and (bool(raw_key) or is_multi or pid_int in (10, 20)):
-    eff_key = write_tok
-elif raw_key:
-    eff_key = raw_key
-elif pid:
-    eff_key = os.environ.get(f"PRO_WEB_API_KEY_{pid}", "").strip()
-    if not eff_key and pid in MUTUALIZED:
-        eff_key = os.environ.get("PRO_WEB_API_KEY_9", "").strip()
-else:
-    eff_key = ""
-
-if req_key and not eff_key:
-    print("NO_PRO_WEB_KEY: organisation sans clé Pro Web dédiée (lecture /api/repo et aperçu local .tmp/ actifs uniquement).", file=sys.stderr)
-    sys.exit(3)
-
-out = {
-    "PRO_PILOT_WRITE_TOKEN": write_tok,
-    "PRO_WEB_API_BASE": api_base,
-    "EFFECTIVE_PRO_WEB_KEY": eff_key,
-}
-for opt_k in ("PARTNER_ID", "PARTNER_SLUG", "PARTNER_NAME"):
-    opt_v = (cfg.get(opt_k) or os.environ.get(opt_k) or "").strip()
-    if opt_v:
-        out[opt_k] = opt_v
-for k, v in out.items():
-    print(f"{k}={shlex.quote(v)}")
-PY
-)" || { _pp_rc=$?; unset _pp_req_key _pp_exports; return "$_pp_rc"; }
-  eval "$_pp_exports"
-  unset _pp_req_key _pp_exports
-}
+[ -f .claude/pro-pilot-env.sh ] || { mkdir -p .claude && curl -fsSL -m 10 "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/_loaders/pro-pilot-env.sh" -o .claude/pro-pilot-env.sh; }
+. .claude/pro-pilot-env.sh && load_pro_web_env 1 || exit $?
 ```
 
 ### Action A — Créer, retoucher et publier un objet (`PAGE` ou `DOCUMENT`)
 
 1. **Résolution de `EFFECTIVE_PRO_WEB_KEY` & Contrôle léger de collision sur la `key` cible** :
    ```bash
-   # Inclure load_pro_web_env (§5.0) puis :
-   load_pro_web_env 1 || exit $?
+   . .claude/pro-pilot-env.sh && load_pro_web_env 1 || exit $?
    curl -sI -m 10 "https://${DOMAIN_NAME}/${KEY}" | head -n 5
    ```
    - Par défaut, vérifier **uniquement** si la `key` cible existe déjà par `curl -sI "https://${DOMAIN_NAME}/${KEY}"` (sur `STATIC` hors `/`, `200`/`301`/`302` = clé occupée, `404`/`500` sans slash final suggère absente en vérifiant aussi `<key>/index.html` si historique ; sur `BLOG`/`PREMIUM`, seul `404` = libre et `500` = erreur serveur → STOP).
@@ -350,8 +280,7 @@ PY
 
 3. **Étape 1/3 API — Obtention de l'URL signée S3 (`partnerId` numérique obligatoire)** :
    ```bash
-   # Inclure load_pro_web_env (§5.0) puis :
-   load_pro_web_env 1 || exit $?
+   . .claude/pro-pilot-env.sh && load_pro_web_env 1 || exit $?
    curl -sS -X POST "${PRO_WEB_API_BASE}/objects/signed-url" \
      -H "x-api-key: ${EFFECTIVE_PRO_WEB_KEY}" \
      -H "Content-Type: application/json" \
@@ -374,8 +303,7 @@ PY
 
 5. **Étape 3/3 API — Enregistrement en base & invalidation (`upsert`)** :
    ```bash
-   # Inclure load_pro_web_env (§5.0) puis :
-   load_pro_web_env 1 || exit $?
+   . .claude/pro-pilot-env.sh && load_pro_web_env 1 || exit $?
    curl -sS -X POST "${PRO_WEB_API_BASE}/objects/upsert" \
      -H "x-api-key: ${EFFECTIVE_PRO_WEB_KEY}" \
      -H "Content-Type: application/json" \
@@ -402,8 +330,7 @@ PY
 
 ### Action B — Lister ou inspecter les objets d'un site
 ```bash
-# Inclure load_pro_web_env (§5.0) puis :
-load_pro_web_env 1 || exit $?
+. .claude/pro-pilot-env.sh && load_pro_web_env 1 || exit $?
 curl -sS "${PRO_WEB_API_BASE}/objects/list/${WEBSITE_ID}?partnerId=${PARTNER_ID}&limit=1000" \
   -H "x-api-key: ${EFFECTIVE_PRO_WEB_KEY}"
 ```
@@ -419,7 +346,7 @@ Quand un projet comporte plusieurs pages HTML liées (ex. `index.html`, `carte.h
    - Historiquement et par design, le `leadcode` est véhiculé dynamiquement dans les paramètres d'URL (`?leadcode=...`) des campagnes marketing et **écrase automatiquement** (`override`) la valeur du formulaire.
    - La valeur inscrite en dur dans le formulaire (`<input type="hidden" name="leadcode">`) n'est qu'un **fallback de secours** pour les visites directes sans paramètre d'URL.
    - **En aucun cas l'IA ne doit bloquer ou différer le déploiement** : inscrire le leadcode de repli du partenaire (ex. `GP18EXTPTFSIWGEN1GENALL` ou le code global de `variables.md`) et déployer immédiatement. Le trafic des campagnes sera automatiquement attribué via l'URL.
-3. **Boucle séquentielle de publication** : charger d'abord l'environnement via `load_pro_web_env 1 || exit $?` (§5.0), puis pour chaque fichier du lot, exécuter la séquence vers `${PRO_WEB_API_BASE}` avec `x-api-key: ${EFFECTIVE_PRO_WEB_KEY}` :
+3. **Boucle séquentielle de publication** : charger d'abord l'environnement via `. .claude/pro-pilot-env.sh && load_pro_web_env 1 || exit $?` (§5.0), puis pour chaque fichier du lot, exécuter la séquence vers `${PRO_WEB_API_BASE}` avec `x-api-key: ${EFFECTIVE_PRO_WEB_KEY}` :
    - `POST ${PRO_WEB_API_BASE}/objects/signed-url` avec `key: <nom-du-fichier>` (ex. `index.html`, `carte.html`, `super-retraite.html`, `mentions-legales.html`).
    - `PUT ${SIGNED_URL}` avec le contenu HTML binaire UTF-8 (`--data-binary @"path/to/file.html"`).
    - `POST ${PRO_WEB_API_BASE}/objects/upsert` avec `"type": "PAGE"`, `"subtype": "PAGE:OTHER"` (ou `PAGE:LEADGEN`), `"originalFileName": "<nom-du-fichier>"`.
@@ -499,8 +426,7 @@ Quand l'utilisateur souhaite créer ou vibecoder un blog, un flux d'actualités 
    - Le palier standard autorise **160 nouveaux objets uploadés/h** et **30 objets existants distincts mis à jour/h** (retoucher plusieurs fois la même page dans l'heure ne compte que pour 1 objet).
    - **Règle absolue en cas de `HTTP 429` (`actor_object_budget_exceeded`)** : **arrêter immédiatement tout envoi** (3 refus consécutifs suspendent automatiquement le jeton). Expliquer sobrement le plafond atteint à l'utilisateur et, s'il réalise un import massif légitime, lui proposer de transmettre une demande d'escalade **Superuser (`1 000 uploads/h + 1 000 updates/h`)** aux administrateurs sur Slack :
      ```bash
-     # Inclure load_pro_web_env (§5.0) puis :
-     load_pro_web_env 0 || exit $?
+     . .claude/pro-pilot-env.sh && load_pro_web_env 0 || exit $?
      curl -sS -m 15 -w '\nHTTP %{http_code}\n' -X POST "https://pro-pilot.propulse-lab.com/api/quota-upgrade-request" \
        -H "Authorization: Bearer ${PRO_PILOT_WRITE_TOKEN}" \
        -H "Content-Type: application/json" \
