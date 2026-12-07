@@ -1,12 +1,12 @@
 ---
 name: pro-blocks
-version: "1.3.6"
+version: "1.3.7"
 description: Lecture, validation et mise à jour sécurisée de la structure et des blocs des espaces membres abonnés (jeton court Ed25519 via X-ProPilot-Token et PRO_PILOT_WRITE_TOKEN sur www-admin.<domain>, avec repli Basic Auth WordPress).
 ---
 
 # Skill `/pro-blocks` — Pilotage des Blocs et Espaces Membres
 
-> **Périmètre strict (Règle d'or)** : Cette skill s'adresse exclusivement aux partenaires du pôle **Finance** disposant de plateformes abonnés actives (`Panthéon Recherche` [12], `Institut de l'Épargne` [25], `Léman Finance Partners` [26]). Les autres partenaires (Santé, Développement personnel, Spiritualité, Survivalisme) ne disposent pas de plateformes abonnés et ne sont pas éligibles à cette commande.
+> **Périmètre strict (Règle d'or)** : Cette skill s'adresse exclusivement aux partenaires du pôle **Finance** éligibles déclarés dans `skills/manifest.json` (`pro-blocks.eligible_partner_ids`). Les autres partenaires ne disposent pas de plateformes abonnés et ne sont pas éligibles à cette commande.
 
 Cette skill permet de consulter et modifier la structure et les blocs d'un espace membre (navigation, blocs d'accueil, branding, libellés, options) :
 - **Mode principal — Jeton court Ed25519 (`ed25519_bearer`)** : signature d'un jeton `60 s` via `POST /api/ai-child/mint-token` et appel direct `https://www-admin.<domain>/wp-json/ai-child/v1/platform` via l'en-tête `X-ProPilot-Token` (zéro Application Password WordPress, seule IP `pro-ips` requise) ;
@@ -26,7 +26,7 @@ MANIFEST_URL = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/
 LOADER_BASE = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/_loaders"
 SKILL_NAME = "pro-blocks"
 LOCAL_PATH = f".claude/commands/{SKILL_NAME}.md"
-CURRENT_VERSION = "1.3.6"
+CURRENT_VERSION = "1.3.7"
 LIVE_MARKER = "!" + "`curl -fsSL https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/"
 unq = lambda v: v[1:-1] if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"') else v
 

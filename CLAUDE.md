@@ -4,7 +4,7 @@ Tu opères dans un dossier local **Pro-Pilot** (`pro-pilot-<slug>/` ou `pro-pilo
 
 ## 1. Initialisation & Configuration
 
-- Charge `.env` (`PRO_PILOT_WRITE_TOKEN`, `PARTNER_ID`, `PARTNER_NAME`) via l'atome partagé `. .claude/pro-pilot-env.sh && load_pro_web_env 0 || exit $?` (installé automatiquement par l'Étape 0 de chaque skill, ou bootstrap `curl -fsSL -m 10 "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/_loaders/pro-pilot-env.sh" -o .claude/pro-pilot-env.sh`) — ne jamais ouvrir ni éditer `.env` avec `Read`/`Edit`/`Write` ni le sourcer directement en shell brut (risque CRLF/BOM/espaces).
+- Charge `.env` (`PRO_PILOT_WRITE_TOKEN`, `PARTNER_ID`, `PARTNER_NAME`) via l'atome partagé `[ -f .claude/pro-pilot-env.sh ] || { echo "HELPER_MISSING: exécuter d'abord l'Étape 0 (synchro vérifiée SHA-256 via skills/manifest.json)" >&2; exit 2; }; . .claude/pro-pilot-env.sh && load_pro_web_env 0 || exit $?` (installé et vérifié par SHA-256 à l'Étape 0 de chaque skill) — ne jamais ouvrir ni éditer `.env` avec `Read`/`Edit`/`Write` ni le sourcer directement en shell brut (risque CRLF/BOM/espaces).
 - Suis les instructions de `https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/ROUTER.md` (ou du prompt de démarrage).
 - **Ne jamais demander de clé Pro-Pilot à la main** : si un appel au portail renvoie `HTTP 401`, invite l'utilisateur à se reconnecter une fois sur `https://pro-pilot.propulse-lab.com/` pour actualiser son espace.
 - **Ne jamais afficher de secrets ou jetons** issus de `.env` ou `~/.pro-web-static/wp-apps.json`.

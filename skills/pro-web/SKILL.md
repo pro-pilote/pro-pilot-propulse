@@ -1,6 +1,6 @@
 ---
 name: pro-web
-version: "2.1.15"
+version: "2.1.16"
 description: Creation, retouche et publication d'objets web sur Pro Web via l'API officielle et lecture live du depot partenaire sur GitHub.
 ---
 
@@ -21,7 +21,7 @@ MANIFEST_URL = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/
 LOADER_BASE = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/_loaders"
 SKILL_NAME = "pro-web"
 LOCAL_PATH = f".claude/commands/{SKILL_NAME}.md"
-CURRENT_VERSION = "2.1.15"
+CURRENT_VERSION = "2.1.16"
 LIVE_MARKER = "!" + "`curl -fsSL https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/"
 unq = lambda v: v[1:-1] if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"') else v
 
@@ -183,7 +183,7 @@ Avant toute génération ou publication :
    - **Résolution ordonnée en 3 niveaux de la clé Pro Web (`EFFECTIVE_PRO_WEB_KEY`, effectuée par `load_pro_web_env` §5.0)** :
      1. Sur le Broker (`https://pro-pilot.propulse-lab.com/api/pro-web`), utiliser `PRO_PILOT_WRITE_TOKEN` (aucune liste partenaire codée en dur côté client : le Broker vérifie l'éligibilité côté serveur et rejette en `HTTP 403 partner_pro_web_disabled` toute organisation `has_api_key: false` — ex. `5` Biovancia, `14` Cilumine, `15` NutraZenith — en mode mono comme en mode `multi`) ;
      2. sinon `PRO_WEB_API_KEY` (défini dans `.env`, hors Broker) ;
-     3. sinon, en mode multi-partenaires hérité hors Broker, la variable d'environnement du poste `PRO_WEB_API_KEY_${PARTNER_ID}` (avec repli sur `PRO_WEB_API_KEY_9`).
+     3. sinon, en mode multi-partenaires hérité hors Broker, la variable d'environnement du poste `PRO_WEB_API_KEY_${PARTNER_ID}`.
      - **Ne jamais demander à l'utilisateur de fournir ou coller une clé API à la main** : si le Broker retourne `HTTP 403 partner_pro_web_disabled` (ou si `load_pro_web_env 1` retourne `exit 3` `NO_PRO_WEB_KEY` hors Broker), conserver 100 % de la lecture GitHub (`/api/repo` via `load_pro_web_env 0`), de la rédaction HTML et de l'aperçu local `.tmp/` sans prétendre que le `.env` est invalide. Uniquement si `.env` est introuvable, si `PRO_PILOT_WRITE_TOKEN` est vide (`exit 2`), ou si `/api/repo` renvoie **`HTTP 401`**, inviter l'utilisateur à se reconnecter une fois sur `https://pro-pilot.propulse-lab.com/` pour actualiser son espace.
    - `PARTNER_ID` : identifiant numérique du partenaire. S'il est absent de `.env` (mode multi-partenaires ou dépôt mutualisé multi-organisations), le résoudre obligatoirement depuis la colonne `partnerId` du domaine cible dans `skills/pro-web/variables.md`.
    - `PARTNER_NAME` : nom officiel de l'organisation (ex. `Éditions Biosanté`). Toujours utiliser ce nom réel dans les échanges avec l'utilisateur au lieu du terme générique « organisation » (ne jamais employer le mot « marque »).
@@ -262,9 +262,9 @@ flowchart LR
   Broker --> S3["Pro Web S3"]
 ```
 
-L'Étape 0 installe automatiquement l'atome partagé [`.claude/pro-pilot-env.sh`](https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/_loaders/pro-pilot-env.sh) (tolérant CRLF, UTF-8 BOM, espaces/apostrophes, redirection automatique de l'ancienne URL directe, détection `python3`/`python`/`py`, et priorité du `PARTNER_ID` déjà défini côté shell en dépôt mutualisé/multi). Chaque commande shell autonome l'appelle en une ligne (`load_pro_web_env 0` pour `/api/repo` ou `/api/quota-upgrade-request` ; `load_pro_web_env 1` pour l'API Pro Web) :
+L'Étape 0 installe et vérifie par SHA-256 (via `skills/manifest.json`) l'atome partagé [`.claude/pro-pilot-env.sh`](https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/_loaders/pro-pilot-env.sh) (tolérant CRLF, UTF-8 BOM, espaces/apostrophes, redirection automatique de l'ancienne URL directe, détection `python3`/`python`/`py`, et priorité du `PARTNER_ID` déjà défini côté shell en dépôt mutualisé/multi). Chaque commande shell autonome l'appelle en mode fail-closed (`load_pro_web_env 0` pour `/api/repo` ou `/api/quota-upgrade-request` ; `load_pro_web_env 1` pour l'API Pro Web) :
 ```bash
-[ -f .claude/pro-pilot-env.sh ] || { mkdir -p .claude && curl -fsSL -m 10 "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/_loaders/pro-pilot-env.sh" -o .claude/pro-pilot-env.sh; }
+[ -f .claude/pro-pilot-env.sh ] || { echo "HELPER_MISSING: exécuter d'abord l'Étape 0 (synchro vérifiée SHA-256 via skills/manifest.json)" >&2; exit 2; }
 . .claude/pro-pilot-env.sh && load_pro_web_env 1 || exit $?
 ```
 

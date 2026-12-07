@@ -2,14 +2,14 @@
   "schema": 1,
   "helpers": {
     "pro-pilot-env.sh": {
-      "version": "1.0.1",
-      "sha256": "3682f88be5b4817590b408aaf4ace102550a33e831bf60af10e00e88825279ba",
+      "version": "1.0.2",
+      "sha256": "fac75ff99ff95765eb796d88819b5a5ace7592701359ab2401a995fe644f3d49",
       "path": "skills/_loaders/pro-pilot-env.sh"
     }
   },
   "skills": {
     "pro-web": {
-      "version": "2.1.15",
+      "version": "2.1.16",
       "status": "stable",
       "path": "skills/pro-web/SKILL.md",
       "summary": "Créer, retoucher, prévisualiser et publier des pages HTML et documents Pro Web"
@@ -21,7 +21,7 @@
       "summary": "Apprentissage continu de règles métier et bilan rétrospectif de session dans l'inbox GitHub"
     },
     "pro-blocks": {
-      "version": "1.3.6",
+      "version": "1.3.7",
       "status": "partner_scoped",
       "eligible_partner_ids": [
         12,
