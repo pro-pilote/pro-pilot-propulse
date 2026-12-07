@@ -1,6 +1,6 @@
 ---
 name: pro-fulfi
-version: "1.0.1"
+version: "1.0.2"
 description: Créer, mettre à jour ou supprimer des pages premium Pro Fulfi (MongoDB, WordPress, email) via le Broker sécurisé Pro-Pilot (`PRO_PILOT_WRITE_TOKEN`), sans clé API brute ni mot de passe WordPress.
 ---
 
@@ -35,13 +35,13 @@ flowchart LR
 À chaque appel de `/pro-fulfi`, exécute ce contrôle borné à 2 secondes :
 ```bash
 python3 - <<'PY'
-import base64, json, os, time, urllib.error, urllib.request
+import base64, hashlib, json, os, time, urllib.error, urllib.request
 
 MANIFEST_URL = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/manifest.json"
 LOADER_BASE = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/_loaders"
 SKILL_NAME = "pro-fulfi"
 LOCAL_PATH = f".claude/commands/{SKILL_NAME}.md"
-CURRENT_VERSION = "1.0.1"
+CURRENT_VERSION = "1.0.2"
 LIVE_MARKER = "!" + "`curl -fsSL https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/"
 unq = lambda v: v[1:-1] if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"') else v
 
@@ -64,6 +64,23 @@ try:
     with urllib.request.urlopen(urllib.request.Request(MANIFEST_URL, headers={"User-Agent": "Pro-Pilot-CLI/2.2"}), timeout=2) as resp:
         manifest = json.loads(resp.read().decode("utf-8"))
 
+    try:
+        h_meta = manifest.get("helpers", {}).get("pro-pilot-env.sh", {})
+        h_ver, h_sha = str(h_meta.get("version") or "").strip(), str(h_meta.get("sha256") or "").strip()
+        env_sh_path = os.path.join(".claude", "pro-pilot-env.sh")
+        cur_sh = open(env_sh_path, encoding="utf-8").read() if os.path.exists(env_sh_path) else ""
+        if h_ver and h_sha and f"# PRO_PILOT_ENV_SH_VERSION={h_ver}" not in cur_sh:
+            with urllib.request.urlopen(urllib.request.Request(f"{LOADER_BASE}/pro-pilot-env.sh", headers={"User-Agent": "Pro-Pilot-CLI/2.2"}), timeout=2) as s_resp:
+                new_sh = s_resp.read().decode("utf-8")
+            if hashlib.sha256(new_sh.encode("utf-8")).hexdigest() == h_sha and f"# PRO_PILOT_ENV_SH_VERSION={h_ver}" in new_sh:
+                os.makedirs(".claude", exist_ok=True)
+                tmp_sh = env_sh_path + ".tmp"
+                with open(tmp_sh, "w", encoding="utf-8") as sf:
+                    sf.write(new_sh)
+                os.replace(tmp_sh, env_sh_path)
+    except Exception:
+        pass
+
     env_file = "." + "env"
     if os.path.exists(env_file):
         with open(env_file, encoding="utf-8-sig") as f:
@@ -79,18 +96,6 @@ try:
                         exp = int(claims.get("exp") or 0)
                         if exp and exp <= int(time.time()):
                             print("[PRO_PILOT_AUTH_EXPIRED] Votre jeton Pro-Pilot a expiré. Reconnectez-vous sur https://pro-pilot.propulse-lab.com/.")
-    env_sh_path = os.path.join(".claude", "pro-pilot-env.sh")
-    env_sh_ver = "# PRO_PILOT_ENV_SH_VERSION=1.0.0"
-    cur_sh = open(env_sh_path, encoding="utf-8").read() if os.path.exists(env_sh_path) else ""
-    if env_sh_ver not in cur_sh:
-        with urllib.request.urlopen(urllib.request.Request(f"{LOADER_BASE}/pro-pilot-env.sh", headers={"User-Agent": "Pro-Pilot-CLI/2.2"}), timeout=2) as s_resp:
-            new_sh = s_resp.read().decode("utf-8")
-        if env_sh_ver in new_sh:
-            os.makedirs(".claude", exist_ok=True)
-            tmp_sh = env_sh_path + ".tmp"
-            with open(tmp_sh, "w", encoding="utf-8") as sf:
-                sf.write(new_sh)
-            os.replace(tmp_sh, env_sh_path)
 except Exception:
     pass
 PY

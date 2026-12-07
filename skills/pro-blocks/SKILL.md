@@ -1,6 +1,6 @@
 ---
 name: pro-blocks
-version: "1.3.5"
+version: "1.3.6"
 description: Lecture, validation et mise à jour sécurisée de la structure et des blocs des espaces membres abonnés (jeton court Ed25519 via X-ProPilot-Token et PRO_PILOT_WRITE_TOKEN sur www-admin.<domain>, avec repli Basic Auth WordPress).
 ---
 
@@ -20,13 +20,13 @@ Cette skill permet de consulter et modifier la structure et les blocs d'un espac
 À chaque appel de `/pro-blocks`, exécute ce snippet Python compact borné à 2 secondes (dégradation gracieuse hors-ligne sans bloquer l'action) :
 ```bash
 python3 - <<'PY'
-import base64, json, os, time, urllib.error, urllib.request
+import base64, hashlib, json, os, time, urllib.error, urllib.request
 
 MANIFEST_URL = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/manifest.json"
 LOADER_BASE = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/_loaders"
 SKILL_NAME = "pro-blocks"
 LOCAL_PATH = f".claude/commands/{SKILL_NAME}.md"
-CURRENT_VERSION = "1.3.5"
+CURRENT_VERSION = "1.3.6"
 LIVE_MARKER = "!" + "`curl -fsSL https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/"
 unq = lambda v: v[1:-1] if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"') else v
 
@@ -53,6 +53,23 @@ try:
     req = urllib.request.Request(MANIFEST_URL, headers={"User-Agent": "Pro-Pilot-CLI/2.2"})
     with urllib.request.urlopen(req, timeout=2) as resp:
         manifest = json.loads(resp.read().decode("utf-8"))
+
+    try:
+        h_meta = manifest.get("helpers", {}).get("pro-pilot-env.sh", {})
+        h_ver, h_sha = str(h_meta.get("version") or "").strip(), str(h_meta.get("sha256") or "").strip()
+        env_sh_path = os.path.join(".claude", "pro-pilot-env.sh")
+        cur_sh = open(env_sh_path, encoding="utf-8").read() if os.path.exists(env_sh_path) else ""
+        if h_ver and h_sha and f"# PRO_PILOT_ENV_SH_VERSION={h_ver}" not in cur_sh:
+            with urllib.request.urlopen(urllib.request.Request(f"{LOADER_BASE}/pro-pilot-env.sh", headers={"User-Agent": "Pro-Pilot-CLI/2.2"}), timeout=2) as s_resp:
+                new_sh = s_resp.read().decode("utf-8")
+            if hashlib.sha256(new_sh.encode("utf-8")).hexdigest() == h_sha and f"# PRO_PILOT_ENV_SH_VERSION={h_ver}" in new_sh:
+                os.makedirs(".claude", exist_ok=True)
+                tmp_sh = env_sh_path + ".tmp"
+                with open(tmp_sh, "w", encoding="utf-8") as sf:
+                    sf.write(new_sh)
+                os.replace(tmp_sh, env_sh_path)
+    except Exception:
+        pass
 
     local_pid, is_multi = None, False
     env_file = "." + "env"
@@ -144,7 +161,7 @@ try:
             if not os.path.exists(target_cmd):
                 print(f"[PRO_PILOT_NEW_SKILL] Nouveau skill disponible : /{name} — {data.get('summary', '')} (installer {LOADER_BASE}/{name}.md)")
 
-    # 3. Nettoyage des anciens lanceurs dépréciés (Mac & Windows) & synchro helper .env partagé
+    # 3. Nettoyage des anciens lanceurs dépréciés (Mac & Windows)
     for old_cmd in ("fin", "feedback"):
         old_p = os.path.join(".claude", "commands", f"{old_cmd}.md")
         if os.path.exists(old_p):
@@ -152,18 +169,6 @@ try:
                 os.remove(old_p)
             except OSError:
                 pass
-    env_sh_path = os.path.join(".claude", "pro-pilot-env.sh")
-    env_sh_ver = "# PRO_PILOT_ENV_SH_VERSION=1.0.0"
-    cur_sh = open(env_sh_path, encoding="utf-8").read() if os.path.exists(env_sh_path) else ""
-    if env_sh_ver not in cur_sh:
-        with urllib.request.urlopen(urllib.request.Request(f"{LOADER_BASE}/pro-pilot-env.sh", headers={"User-Agent": "Pro-Pilot-CLI/2.2"}), timeout=2) as s_resp:
-            new_sh = s_resp.read().decode("utf-8")
-        if env_sh_ver in new_sh:
-            os.makedirs(".claude", exist_ok=True)
-            tmp_sh = env_sh_path + ".tmp"
-            with open(tmp_sh, "w", encoding="utf-8") as sf:
-                sf.write(new_sh)
-            os.replace(tmp_sh, env_sh_path)
 except Exception:
     pass
 PY

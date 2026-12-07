@@ -1,4 +1,4 @@
-# PRO_PILOT_ENV_SH_VERSION=1.0.0
+# PRO_PILOT_ENV_SH_VERSION=1.0.1
 # Chargeur canonique .env & résolution Broker Pro-Pilot (POSIX sh / bash / zsh)
 load_pro_web_env() {
   _pp_req_key="${1:-1}"
@@ -46,7 +46,7 @@ else:
     api_base = raw_url
 
 raw_key = (cfg.get("PRO_WEB_API_KEY") or os.environ.get("PRO_WEB_API_KEY") or "").strip()
-is_broker = api_base.startswith(BROKER_URL)
+is_broker = (api_base == BROKER_URL or api_base.startswith(BROKER_URL + "/"))
 if is_broker:
     eff_key = write_tok
 elif raw_key:
