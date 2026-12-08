@@ -93,7 +93,7 @@ Récupère et applique en direct la dernière version officielle de la skill cor
 2. **Modification de la structure et des blocs d'un espace membre (onglets, blocs, branding, portefeuilles, options, ou dès que l'utilisateur cite le nom/URL d'un site listé par `/api/ai-child/sites`)** *(Réservé exclusivement aux partenaires Finance disposant de plateformes abonnés actives : Panthéon Recherche, Institut de l'Épargne, Léman Finance Partners)* :
    - Lire et appliquer `https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/pro-blocks/SKILL.md` (commande `/pro-blocks`).
    - **Interdiction stricte** : ne JAMAIS ouvrir `wp-login.php`, `/wp-admin/` ou automatiser un navigateur pour se connecter ou modifier un espace membre.
-3. **Création, modification ou suppression d'une page premium Pro Fulfi (vidéo/revue, règles ARMember, email associé)** :
+3. **Création, modification ou suppression d'une page premium Pro Fulfi (vidéo/revue, règles ARMember, email associé), ou livret PDF / page replay / email « fulfi » à préparer à partir d'une vidéo Pro Video (code d'intégration ou lien collé)** :
    - Lire et appliquer `https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/pro-fulfi/SKILL.md` (commande `/pro-fulfi`).
 4. **Apprentissage continu, correction, retour d'expérience, ajustement de charte ou bilan rétrospectif de session formulé par l'utilisateur** :
    - Lire `https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/learn/SKILL.md` (commande `/learn`).
