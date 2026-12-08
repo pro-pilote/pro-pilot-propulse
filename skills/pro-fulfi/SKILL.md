@@ -1,12 +1,12 @@
 ---
 name: pro-fulfi
-version: "1.0.2"
-description: Créer, mettre à jour ou supprimer des pages premium Pro Fulfi (MongoDB, WordPress, email) via le Broker sécurisé Pro-Pilot (`PRO_PILOT_WRITE_TOKEN`), sans clé API brute ni mot de passe WordPress.
+version: "1.1.0"
+description: Créer, lire, lister, mettre à jour ou supprimer des pages premium Pro Fulfi (MongoDB, WordPress, email, médias, plans d'accès) via le Broker sécurisé Pro-Pilot (`PRO_PILOT_WRITE_TOKEN`), sans clé API brute ni mot de passe WordPress.
 ---
 
 # Skill `/pro-fulfi` — Publication & Gestion des Pages Premium
 
-Cette skill permet de créer, modifier ou supprimer des **pages premium** (vidéos ou revues) via le Broker Pro-Pilot (`https://pro-pilot.propulse-lab.com/api/fulfi`).
+Cette skill permet de lire, créer, modifier ou supprimer des **pages premium** (vidéos ou revues), lister les **plans d'accès** d'un site et téléverser **PDF / miniatures** via le Broker Pro-Pilot (`https://pro-pilot.propulse-lab.com/api/fulfi`).
 - **Zéro clé API brute ni mot de passe WordPress** : toutes les requêtes s'authentifient uniquement avec `$PRO_PILOT_WRITE_TOKEN` (lu depuis `.env`, jamais affiché).
 - **Isolation par partenaire** : en mode multi-partenaires, l'en-tête `X-Partner-Id` est obligatoire. En mode mono-partenaire, l'organisation est verrouillée côté serveur.
 - **Validation humaine obligatoire** : récapituler le site cible, le titre, le type (`video`/`revue`), les catégories, les règles d'accès `arMembers` et (le cas échéant) les champs email avant tout appel `POST`, `PATCH` ou `DELETE`.
@@ -17,12 +17,13 @@ Cette skill permet de créer, modifier ou supprimer des **pages premium** (vidé
 
 ```mermaid
 flowchart LR
-    IA["IA Locale + /pro-fulfi\n(+ livret PDF, prépa contenus...)"] -->|"Bearer PRO_PILOT_WRITE_TOKEN"| Broker["Broker Pro-Pilot\npro-pilot.propulse-lab.com/api/fulfi/fulfillments"]
+    IA["IA Locale + /pro-fulfi\n(+ livret PDF, prépa contenus...)"] -->|"Bearer PRO_PILOT_WRITE_TOKEN"| Broker["Broker Pro-Pilot\npro-pilot.propulse-lab.com/api/fulfi/*"]
+    IA -->|"PUT S3 présigné (sans Auth)"| S3Tmp["S3 temporaire\n(PDF / miniature <= 25 Mo)"]
     Broker -->|"Auth, partnerId, C9 & ActorGuard"| API["API Pro Fulfi\n(pro-web-back)"]
     API --> Mongo["MongoDB Pro Fulfi\n(visible dans l'interface Pro Fulfi)"]
-    API --> WP["WordPress\n(page premium + règles ARMember)"]
+    API --> WP["WordPress\n(page premium, plans & médias)"]
     API --> Email["Email Pro Fulfi\n(template S3 + envoi gérés en amont)"]
-    API --> Video["Pro Video\n(renommage sur MAJ · upload amont à brancher)"]
+    API --> Video["Pro Video\n(renommage sur MAJ · v2 en cours)"]
 ```
 
 - **Impact direct dans Pro Fulfi** : toute création, mise à jour ou suppression passe par l'API Pro Fulfi et apparaît directement dans l'interface Pro Fulfi.
@@ -41,7 +42,7 @@ MANIFEST_URL = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/
 LOADER_BASE = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/_loaders"
 SKILL_NAME = "pro-fulfi"
 LOCAL_PATH = f".claude/commands/{SKILL_NAME}.md"
-CURRENT_VERSION = "1.0.2"
+CURRENT_VERSION = "1.1.0"
 LIVE_MARKER = "!" + "`curl -fsSL https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/"
 unq = lambda v: v[1:-1] if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"') else v
 
@@ -202,15 +203,42 @@ Met à jour uniquement les champs envoyés et resynchronise les cibles modifiée
 
 Supprime les règles d'accès et la page WordPress (`postId`), le template email S3 (`email.s3Key`) et le document MongoDB (les campagnes déjà créées dans l'outil d'emailing restent en place en V1).
 
+### 2.4. Lister les fulfillments d'un site — `GET /api/fulfi/fulfillments/list/{websiteId}`
+
+Retourne les fiches du site triées par date de création décroissante (projection allégée sans `subtitles`, `wordpressHtml`, ni `email.html`).
+- Query params optionnels : `limit` (défaut `100`, max `500`), `offset` (défaut `0`).
+- Le `partnerId` est verrouillé côté Broker (ajouter `X-Partner-Id` en mode multi-partenaires).
+
+### 2.5. Lire un fulfillment complet — `GET /api/fulfi/fulfillments/{fulfillmentId}`
+
+Retourne la fiche MongoDB complète (y compris `subtitles`, `wordpressHtml`, `email.html`, `pdf`, `snapshot`, `arMembers`).
+
+### 2.6. Lister les plans d'accès d'un site — `GET /api/fulfi/websites/{websiteId}/access-plans`
+
+Retourne `Array<{ id: string, name: string }>` pour remplir `arMembers[].plan` avant `POST` ou `PATCH` (retourne `400` sur un site non WordPress ou statique).
+
+### 2.7. Uploader un PDF ou une miniature (2 temps) — `{ id, url }`
+
+Contourne la limite de payload HTTP en passant par une URL S3 présignée, puis importe l'objet côté VPC vers WordPress (`/wp-json/wp/v2/media`) en supprimant l'objet temporaire S3 :
+1. **Demander l'URL présignée** : `POST /api/fulfi/websites/{websiteId}/media/signed-url`
+   - Corps JSON : `{ "filename": "livret.pdf", "contentType": "application/pdf", "contentLength": 123456 }`
+   - Types MIME autorisés : `application/pdf`, `image/jpeg`, `image/png`, `image/webp` (`0` SVG), taille max `25 Mo` (`26214400` octets).
+   - Réponse : `{ uploadUrl, key, expiresIn, maxBytes }`.
+2. **Téléverser directement vers S3** : `PUT <uploadUrl>` avec `-H "Content-Type: <contentType>"` et le binaire brut (`--data-binary @fichier`), **sans** en-tête `Authorization`.
+3. **Finaliser l'import WordPress** : `POST /api/fulfi/websites/{websiteId}/media/commit`
+   - Corps JSON : `{ "key": "<key>", "filename": "livret.pdf", "title": "Optionnel", "altText": "Optionnel" }`
+   - Réponse : `{ "id": 1234, "url": "https://..." }` (`id` peut être `null` sur une future cible non-WordPress). Utiliser cet objet dans `pdf` ou `snapshot`.
+
 ---
 
-## 3. Limites V1 & Règles de Sécurité
+## 3. Limites actuelles & Règles de Sécurité
 
-- **Conserver l'`_id` retourné au `POST`** : il n'existe pas encore de route `GET /fulfillments/{id}` en V1.
-- **Données prérequises hors API en V1** : les IDs de catégories WordPress, de plans ARMember et les IDs médias WordPress (`snapshot.id`, `pdf.id`) doivent être fournis en amont (aucune route de listing ou d'upload média WP dans cette V1).
+- **Catégories WordPress** : à fournir en amont dans `categories: [{ id, name }]` (aucune route dédiée de listing de catégories WP dans le Broker pour l'instant).
+- **Sous-titres Pro Video (`generate-subtitles`)** : lecture publique possible via le `.srt` quand il existe déjà ; l'ouverture serveur-à-serveur Pro Video v2 (`generate-subtitles` / `renameVideo`) est en cours de traitement côté produit/dev.
+- **Isolation C9 sur `PATCH`/`DELETE`** : le Broker n'autorise `PATCH` et `DELETE /api/fulfi/fulfillments/{id}` que sur les fiches créées via le Broker (`fulfi:owner:<id>`), alors que `GET /fulfillments/list/{websiteId}` et `GET /fulfillments/{id}` lisent toutes les fiches du partenaire.
 - **Erreurs HTTP critiques** :
   - `401` : jeton expiré → inviter l'utilisateur à se reconnecter sur `https://pro-pilot.propulse-lab.com/`.
-  - `403` : skill `"pro-fulfi"` non activé sur le compte ou tentative cross-partenaire.
+  - `403` : skill `"pro-fulfi"` non activé sur le compte, fiche créée hors Broker (`PATCH`/`DELETE`) ou tentative cross-partenaire.
   - `409` : titre, `indexVideo` ou `email.templateName` déjà utilisé.
   - `429` (`actor_site_budget_exceeded`) : **arrêt immédiat**, prévenir l'utilisateur et l'équipe technique.
 - Ne jamais exposer de tokens, mots de passe ou contenus de `.env`.
