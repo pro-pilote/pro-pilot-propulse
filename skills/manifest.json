@@ -5,6 +5,11 @@
       "version": "1.0.3",
       "sha256": "1bd7ae8c6ac77aaa99fdda9082f84b1e095e65732cb357a1d7b1032c5882f8b5",
       "path": "skills/_loaders/pro-pilot-env.sh"
+    },
+    "pro-fulfi.py": {
+      "version": "1.2.0",
+      "sha256": "9162eb96c8b66f49fc723da5ba8ff1cdef584e762db2fd297a20256e7a6c0e70",
+      "path": "skills/pro-fulfi/pro-fulfi.py"
     }
   },
   "skills": {
@@ -32,13 +37,13 @@
       "summary": "Consulter, valider et modifier la structure et les blocs des espaces membres"
     },
     "pro-fulfi": {
-      "version": "1.1.0",
+      "version": "1.2.0",
       "status": "opt_in",
       "eligible_partner_ids": [
         2
       ],
       "path": "skills/pro-fulfi/SKILL.md",
-      "summary": "Lire, créer, modifier, supprimer des pages premium Pro Fulfi, lister les plans d'accès et uploader PDF/miniatures via le Broker"
+      "summary": "De la vidéo Pro Video au livret PDF, à la page premium et au brouillon d'email ; lire, créer, modifier, supprimer des pages premium Pro Fulfi via le Broker"
     }
   }
 }
