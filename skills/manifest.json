@@ -2,8 +2,8 @@
   "schema": 1,
   "helpers": {
     "pro-pilot-env.sh": {
-      "version": "1.0.2",
-      "sha256": "fac75ff99ff95765eb796d88819b5a5ace7592701359ab2401a995fe644f3d49",
+      "version": "1.0.3",
+      "sha256": "1bd7ae8c6ac77aaa99fdda9082f84b1e095e65732cb357a1d7b1032c5882f8b5",
       "path": "skills/_loaders/pro-pilot-env.sh"
     }
   },
