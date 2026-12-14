@@ -1,11 +1,37 @@
-# PRO_PILOT_ENV_SH_VERSION=1.0.2
+# PRO_PILOT_ENV_SH_VERSION=1.0.3
 # Chargeur canonique .env & résolution Broker Pro-Pilot (POSIX sh / bash / zsh)
 load_pro_web_env() {
   _pp_req_key="${1:-1}"
-  _pp_py="$(command -v python3 || command -v python || command -v py || true)"
+  _pp_os="$(uname -s 2>/dev/null || echo unknown)"
+  _pp_has_clt=0
+  _pp_clt_path=""
+  if [ "$_pp_os" = "Darwin" ]; then
+    _pp_clt_path="$(xcode-select -p 2>/dev/null || true)"
+    if [ -n "$_pp_clt_path" ] && [ -x "$_pp_clt_path/usr/bin/python3" ]; then
+      _pp_has_clt=1
+    fi
+  fi
+  _pp_py=""
+  for _pp_cand in \
+    "$(command -v python3 2>/dev/null || true)" \
+    "$(command -v python 2>/dev/null || true)" \
+    "$(command -v py 2>/dev/null || true)" \
+    "/opt/homebrew/bin/python3" \
+    "/usr/local/bin/python3" \
+    "/Library/Frameworks/Python.framework/Versions/Current/bin/python3"
+  do
+    [ -n "$_pp_cand" ] || continue
+    if [ "$_pp_os" = "Darwin" ] && [ "$_pp_has_clt" = "0" ]; then
+      case "$_pp_cand" in /usr/bin/python*) continue ;; esac
+    fi
+    if [ -x "$_pp_cand" ] && "$_pp_cand" -c 'import sys; sys.exit(0)' >/dev/null 2>&1; then
+      _pp_py="$_pp_cand"
+      break
+    fi
+  done
   if [ -z "$_pp_py" ]; then
     echo "PYTHON_MISSING: Python requis pour charger .env." >&2
-    unset _pp_req_key _pp_py
+    unset _pp_req_key _pp_py _pp_os _pp_has_clt _pp_clt_path _pp_cand
     return 2
   fi
   _pp_exports="$(CALLER_PARTNER_ID="${PARTNER_ID:-}" REQUIRE_PRO_WEB_KEY="$_pp_req_key" "$_pp_py" - <<'PY'
@@ -77,8 +103,8 @@ PY
 )"
   _pp_rc=$?
   if [ "$_pp_rc" -ne 0 ]; then
-    eval "unset _pp_req_key _pp_exports _pp_py _pp_rc; return $_pp_rc"
+    eval "unset _pp_req_key _pp_exports _pp_py _pp_rc _pp_os _pp_has_clt _pp_clt_path _pp_cand; return $_pp_rc"
   fi
   eval "$_pp_exports"
-  unset _pp_req_key _pp_exports _pp_py _pp_rc
+  unset _pp_req_key _pp_exports _pp_py _pp_rc _pp_os _pp_has_clt _pp_clt_path _pp_cand
 }
