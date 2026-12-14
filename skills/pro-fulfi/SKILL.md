@@ -128,12 +128,12 @@ PY
 
 ## 2. Parcours guidé — De la vidéo Pro Video à la page premium
 
-À appliquer dès que l'utilisateur colle une vidéo Pro Video (code d'intégration, lien contenant `?name=AAAA_MM_<uuid>`, ou identifiant `AAAA_MM_<uuid>`) ou demande un livret / une page replay / un « fulfi » à partir d'une vidéo.
+À appliquer dès que l'utilisateur colle une vidéo Pro Video (code d'intégration, lien contenant `?name=AAAA_MM_<uuid>`, ou identifiant `AAAA_MM_<uuid>`) ou demande un livret / une page premium / un « fulfi » à partir d'une vidéo, **pour une page réservée aux abonnés d'un espace membre**. Une page replay marketing publique (inscription, replay, vente) relève de `/pro-web`, pas de ce parcours.
 
 **Règles du parcours :**
 - **Dossier de travail** : `.tmp/pro-fulfi/<identifiant-vidéo>/` (jamais dans Git ; pour une revue : `.tmp/pro-fulfi/revue-<AAAA-MM>/`). Chaque fichier produit (transcription, livret, page, email, réponses API) y est enregistré. Les variables du shell ne sont pas conservées d'une commande à l'autre : **chaque bloc redéfinit `D`**.
 - **Lecture seule jusqu'à l'étape 2.7** : aucun téléversement, `POST` ni `PATCH` avant le « oui » explicite de l'utilisateur sur le récapitulatif.
-- **Fidélité au contenu** : livret, page et email reprennent uniquement ce qui est dit dans la vidéo. Ne jamais inventer de chiffre, de dosage, d'étude, de citation ni de promesse.
+- **Fidélité au contenu** : livret, page et email reprennent uniquement ce qui est dit dans la vidéo. Ne jamais inventer de chiffre, de dosage, de performance, d'étude, de citation ni de promesse.
 - **Helper** : les commandes utilisent `.claude/pro-fulfi.py`, installé et vérifié par SHA-256 à l'Étape 0 ; ne jamais l'écrire ni le modifier à la main. Si l'Étape 0 affiche `[PRO_FULFI_HELPER_MISSING]`, la relancer **une seule fois** ; en cas de nouvel échec, prévenir l'utilisateur (réseau ou proxy bloquant `raw.githubusercontent.com`) et s'arrêter. Sous Windows, si `python3` est introuvable, utiliser `python` (ou `py -3`) dans les commandes.
 - **Messages du helper** : un message en MAJUSCULES (`SOUS_TITRES_ABSENTS`, `RESULTAT_INCONNU`…) donne la conduite à tenir ; l'appliquer telle quelle.
 
@@ -174,7 +174,7 @@ Le helper vérifie que la vidéo existe, construit l'objet `video` de la fiche (
 - **`SOUS_TITRES_ABSENTS`** : dire à l'utilisateur « Les sous-titres de cette vidéo n'ont pas encore été générés. Ouvre la vidéo dans Pro Video, clique sur « Generate Subtitles », puis préviens-moi (comptez quelques minutes). » Relancer la commande quand il revient. Ne jamais rédiger de livret sans transcription.
 - **`VIDEO_INTROUVABLE`** : demander le code d'intégration copié depuis Pro Video (un lien vers l'interface Pro Video ne suffit pas).
 - **`VIDEO_HOTE_INCONNU`** (identifiant seul) : relancer avec `PF_VIDEO_BASE=<video.baseUrl d'une fiche du site>` devant `python3`, ou demander le code d'intégration.
-- **Termes à vérifier** : la transcription automatique écorche souvent les noms propres, plantes, molécules, chiffres et dosages (ex. « docteur Zimon » pour « docteur Simon »). Lister ces termes douteux à l'utilisateur avec la correction proposée, avant d'écrire le livret.
+- **Termes à vérifier** : la transcription automatique écorche souvent les noms propres, plantes, molécules, sociétés, chiffres, pourcentages et dosages (ex. « docteur Zimon » pour « docteur Simon »). Lister ces termes douteux à l'utilisateur avec la correction proposée, avant d'écrire le livret.
 
 ### 2.4. Livret PDF (synthèse de la vidéo, dans la charte du produit)
 
@@ -185,7 +185,10 @@ Le helper vérifie que la vidéo existe, construit l'objet `video` de la fiche (
 4. Un chapitre par grande partie de la vidéo (titre, repère temporel `[hh:mm:ss]`, explications reformulées, citations courtes de l'intervenant entre guillemets).
 5. Encadrés « À retenir » et « En pratique » (conseils concrets uniquement s'ils sont donnés dans la vidéo, attribués à l'intervenant ; un témoignage personnel est présenté comme tel, jamais comme une recommandation).
 6. Synthèse finale (check-list), glossaire si des termes techniques le justifient.
-7. Dernière page : avertissement « Ce livret résume la vidéo de <intervenant> et ne remplace pas l'avis d'un professionnel de santé. » + éditeur (`PARTNER_NAME`).
+7. Dernière page : avertissement adapté au secteur du partenaire, puis éditeur (`PARTNER_NAME`) :
+   - **Santé** (ex. Éditions Biosanté, Éditions VivaSanté, Optima Santé) : « Ce livret résume la vidéo de <intervenant> et ne remplace pas l'avis d'un professionnel de santé. »
+   - **Finance** (ex. Panthéon Recherche, Institut de l'Épargne, Léman Finance Partners) : « Ce livret résume la vidéo de <intervenant> à titre d'information. Il ne constitue pas un conseil en investissement personnalisé. Tout investissement comporte un risque de perte en capital ; les performances passées ne préjugent pas des performances futures. »
+   - Secteur incertain (ni le nom du partenaire ni `fiche-produit.md` ne tranchent) : le demander à l'utilisateur, ne jamais choisir au hasard.
 
 **Longueur** : environ 1 page A4 par 2 minutes de vidéo, 32 pages au plus (≈ 30 pages pour un webinaire d'une heure). Annoncer l'estimation à l'utilisateur. Une vidéo courte donne un livret court : ne jamais délayer pour atteindre un nombre de pages.
 

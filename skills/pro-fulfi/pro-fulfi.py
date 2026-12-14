@@ -30,12 +30,24 @@ def stop(msg, code=1):
     sys.exit(code)
 
 
+HOST_RE = r"[a-z0-9-]+(?:\.[a-z0-9-]+)*\.propulse-lab\.com"
+
+
 def broker_base():
-    raw = os.environ.get("PRO_PILOT_PORTAL_URL", "").strip().rstrip("/") or "https://pro-pilot.propulse-lab.com"
-    u = urllib.parse.urlparse(raw)
-    if u.scheme != "https" or not (u.hostname or "").endswith("propulse-lab.com") or u.path not in ("", "/"):
-        stop(f"PORTAIL_REFUSE : {raw} n'est pas un portail Pro-Pilot en https.")
-    return raw + "/api/fulfi"
+    """Base du Broker, reconstruite à partir du seul hôte validé (le jeton ne part que là)."""
+    raw = os.environ.get("PRO_PILOT_PORTAL_URL", "").strip() or "https://pro-pilot.propulse-lab.com"
+    try:
+        u = urllib.parse.urlsplit(raw)
+        host = (u.hostname or "").lower()
+        ok = (u.scheme == "https" and re.fullmatch(HOST_RE, host) and u.port in (None, 443)
+              and "@" not in u.netloc and "?" not in raw and "#" not in raw and u.path in ("", "/"))
+    except ValueError:  # port ou IPv6 invalide
+        ok = False
+    if not ok:
+        # ne pas réafficher la valeur : elle pourrait contenir des identifiants
+        stop("PORTAIL_REFUSE : PRO_PILOT_PORTAL_URL doit valoir https://<sous-domaine>.propulse-lab.com "
+             "(sans chemin, paramètres, fragment ni identifiants).")
+    return f"https://{host}/api/fulfi"
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
