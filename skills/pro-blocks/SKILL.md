@@ -1,7 +1,7 @@
 ---
 name: pro-blocks
-version: "1.3.7"
-description: Lecture, validation et mise à jour sécurisée de la structure et des blocs des espaces membres abonnés (jeton court Ed25519 via X-ProPilot-Token et PRO_PILOT_WRITE_TOKEN sur www-admin.<domain>, avec repli Basic Auth WordPress).
+version: "1.3.8"
+description: Lecture, validation et mise à jour sécurisée de la structure et des blocs des espaces membres abonnés (jeton court Ed25519 via X-ProPilot-Token et PRO_PILOT_WRITE_TOKEN sur www-admin.<domain> ou staging-admin.<domain>, avec repli Basic Auth WordPress).
 ---
 
 # Skill `/pro-blocks` — Pilotage des Blocs et Espaces Membres
@@ -9,7 +9,7 @@ description: Lecture, validation et mise à jour sécurisée de la structure et 
 > **Périmètre strict (Règle d'or)** : Cette skill s'adresse exclusivement aux partenaires du pôle **Finance** éligibles déclarés dans `skills/manifest.json` (`pro-blocks.eligible_partner_ids`). Les autres partenaires ne disposent pas de plateformes abonnés et ne sont pas éligibles à cette commande.
 
 Cette skill permet de consulter et modifier la structure et les blocs d'un espace membre (navigation, blocs d'accueil, branding, libellés, options) :
-- **Mode principal — Jeton court Ed25519 (`ed25519_bearer`)** : signature d'un jeton `60 s` via `POST /api/ai-child/mint-token` et appel direct `https://www-admin.<domain>/wp-json/ai-child/v1/platform` via l'en-tête `X-ProPilot-Token` (zéro Application Password WordPress, seule IP `pro-ips` requise) ;
+- **Mode principal — Jeton court Ed25519 (`ed25519_bearer`)** : signature d'un jeton `60 s` via `POST /api/ai-child/mint-token` et appel direct `https://<adminHost>/wp-json/ai-child/v1/platform` (`www-admin.<domain>` en prod, `staging-admin.<domain>` en staging) via l'en-tête `X-ProPilot-Token` (zéro Application Password WordPress, seule IP `pro-ips` requise) ;
 - **Mode repli historique (Direct Basic Auth)** : si le site WordPress n'est pas encore à jour, repli sur Application Password WordPress (`WP_APP_PASSWORD*` + `PRO_PILOT_USER_EMAIL`) ;
 - **Relais optionnel (`PRO_BLOCKS_USE_RELAY=1`)** : l'ancien relais `https://pro-pilot.propulse-lab.com/api/ai-child/platform/*` est retiré par défaut et n'est plus appelé sans opt-in explicite.
 
@@ -26,7 +26,7 @@ MANIFEST_URL = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/
 LOADER_BASE = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/_loaders"
 SKILL_NAME = "pro-blocks"
 LOCAL_PATH = f".claude/commands/{SKILL_NAME}.md"
-CURRENT_VERSION = "1.3.7"
+CURRENT_VERSION = "1.3.8"
 LIVE_MARKER = "!" + "`curl -fsSL https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/"
 unq = lambda v: v[1:-1] if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"') else v
 
@@ -193,11 +193,11 @@ Avant toute opération :
      1. **🎨 1. Branding & Identité Visuelle** : Mettre à jour le logo, le favicon, la couleur d'accent (`--brand-*`) ou les couleurs de la barre latérale (`--rail-*`).
      2. **🧭 2. Navigation & Onglets** : Consulter l'arborescence des rubriques abonnés, réordonner les onglets, masquer ou ajouter une page.
      3. **🧩 3. Blocs d'Accueil & Contenus** : Ajouter, modifier ou réorganiser les blocs de la page d'accueil (vidéos à la une, callouts de réassurance, carrousels, liens rapides).
-4. **Mode Principal (Jeton court Ed25519 `www-admin`) vs Mode Repli Basic Auth** :
-   - **Mode Principal (`ed25519_bearer`)** : `pro_blocks_client.py` signe directement un jeton `60 s` via `POST /api/ai-child/mint-token` et appelle `https://www-admin.${DOMAIN}/wp-json/ai-child/v1/platform` avec l'en-tête `X-ProPilot-Token` (**zéro mot de passe WordPress**, **zéro appel `410` sur l'ancien relais**).
+4. **Mode Principal (Jeton court Ed25519 `www-admin` / `staging-admin`) vs Mode Repli Basic Auth** :
+   - **Mode Principal (`ed25519_bearer`)** : `pro_blocks_client.py` signe directement un jeton `60 s` via `POST /api/ai-child/mint-token` et appelle `https://<adminHost>/wp-json/ai-child/v1/platform` (`www-admin.` en prod, `staging-admin.` en staging) avec l'en-tête `X-ProPilot-Token` (**zéro mot de passe WordPress**, **zéro appel `410` sur l'ancien relais**).
    - **Mode Repli Historique (`direct`)** : si le site ne supporte pas encore `X-ProPilot-Token` (`HTTP 401`) ou si `mint-token` est indisponible, le client bascule automatiquement sur l'Application Password WordPress (`WP_APP_USER_<SITE_UPPER>` / `WP_APP_PASSWORD_<SITE_UPPER>` dans `.env`, puis `WP_APP_USER` / `WP_APP_PASSWORD` si `PARTNER_ID == site.partnerId`, puis `~/.pro-web-static/wp-apps.json`). Le relais `/api/ai-child/platform/*` n'est plus appelé par défaut (opt-in `PRO_BLOCKS_USE_RELAY=1` uniquement).
    - En mode repli :
-     - Si **`AUTH_MISSING`** remonte : ne **jamais** lancer de saisie masquée ou bloquante dans le terminal ; demander calmement à l'utilisateur dans le chat son identifiant et son Application Password WordPress pour ce site (en lui fournissant le lien direct en 1 clic `https://www-admin.${DOMAIN}/wp-admin/profile.php#application-passwords-section` pour générer le mot de passe d'application, puis en l'enregistrant localement en `0600` dans `~/.pro-web-static/wp-apps.json` sans réafficher le secret).
+     - Si **`AUTH_MISSING`** remonte : ne **jamais** lancer de saisie masquée ou bloquante dans le terminal ; demander calmement à l'utilisateur dans le chat son identifiant et son Application Password WordPress pour ce site (en lui fournissant le lien direct en 1 clic `https://<adminHost>/wp-admin/profile.php#application-passwords-section` pour générer le mot de passe d'application, puis en l'enregistrant localement en `0600` dans `~/.pro-web-static/wp-apps.json` sans réafficher le secret).
      - Si **`WAF_PRO_IPS_BLOCKED`** (`HTTP 500` + `server: AmazonS3`) remonte : inviter l'utilisateur à ouvrir **`https://pro-ips.propulse-lab.com`** pour autoriser son adresse IP actuelle, puis réessayer.
 
 ---
@@ -251,6 +251,16 @@ def load_dotenv(path=Path(".env")):
             env[k.strip()] = v.strip().strip('"').strip("'")
     return {**env, **os.environ}
 
+def resolve_admin_host(domain):
+    d = domain.strip().lower()
+    if d.startswith("staging-admin.") or d.startswith("www-admin."):
+        return d
+    if d.startswith("staging."):
+        bare = d[len("staging."):]
+        return f"staging-admin.{bare}"
+    clean = re.sub(r"^www\.", "", d)
+    return f"www-admin.{clean}"
+
 def resolve_wp_basic_auth(env, slug, domain, site_partner_id):
     up = re.sub(r"[^A-Z0-9]+", "_", slug.upper()).strip("_")
     fallback_u = env.get("PRO_PILOT_USER_EMAIL", "").strip()
@@ -264,8 +274,9 @@ def resolve_wp_basic_auth(env, slug, domain, site_partner_id):
         if apps_file.is_file():
             raw = json.loads(apps_file.read_text(encoding="utf-8"))
             store = raw.get("sites", raw) if isinstance(raw, dict) else {}
-            clean_dom = re.sub(r"^www\.", "", domain.lower())
-            for cand in (up, slug.lower(), domain.lower(), clean_dom, f"www.{clean_dom}"):
+            admin_host = resolve_admin_host(domain)
+            clean_dom = re.sub(r"^(?:www|staging|www-admin|staging-admin)\.", "", domain.lower())
+            for cand in (up, slug.lower(), domain.lower(), admin_host, clean_dom, f"www.{clean_dom}"):
                 entry = store.get(cand)
                 if isinstance(entry, dict):
                     u = str(entry.get("user") or entry.get("username") or "").strip()
@@ -412,8 +423,8 @@ def try_broker(action, slug, env, raw_bytes=None):
 def main():
     action, slug, domain, pid = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
     env = load_dotenv()
-    clean_domain = re.sub(r"^www\.", "", domain.lower())
-    base_url = f"https://www-admin.{clean_domain}/wp-json/ai-child/v1/platform"
+    admin_host = resolve_admin_host(domain)
+    base_url = f"https://{admin_host}/wp-json/ai-child/v1/platform"
     use_relay = env.get("PRO_BLOCKS_USE_RELAY") == "1"
 
     if action == "preflight":
@@ -427,7 +438,7 @@ def main():
         mode, st, _ = wp_request("preflight", "GET", base_url, slug, domain, pid, env)
         if st != 200:
             raise SystemExit(f"PREFLIGHT_FAILED: HTTP {st}")
-        print(json.dumps({"ok": True, "mode": mode, "slug": slug, "adminDomain": f"www-admin.{clean_domain}"}))
+        print(json.dumps({"ok": True, "mode": mode, "slug": slug, "adminDomain": admin_host}))
         return
 
     if action == "get":
