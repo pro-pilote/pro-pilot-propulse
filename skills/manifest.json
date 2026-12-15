@@ -7,8 +7,8 @@
       "path": "skills/_loaders/pro-pilot-env.sh"
     },
     "pro-fulfi.py": {
-      "version": "1.2.0",
-      "sha256": "3000d0a9912e548cb903221ccd8720ab40fa4960f7c339a5941dc702f2efe25f",
+      "version": "1.2.1",
+      "sha256": "4055699aeac91c009e384ca3d6eaed1d0698fea05a938b8231e6538322183b7b",
       "path": "skills/pro-fulfi/pro-fulfi.py"
     }
   },
@@ -37,7 +37,7 @@
       "summary": "Consulter, valider et modifier la structure et les blocs des espaces membres"
     },
     "pro-fulfi": {
-      "version": "1.2.0",
+      "version": "1.2.1",
       "status": "opt_in",
       "eligible_partner_ids": [
         2
