@@ -1,4 +1,4 @@
-# PRO_FULFI_HELPER_VERSION=1.2.0
+# PRO_FULFI_HELPER_VERSION=1.2.1
 """Helper /pro-fulfi : vidéo et sous-titres, export PDF, appels Broker. N'affiche jamais le jeton.
   python3 -I .claude/pro-fulfi.py video  <source.txt> <dossier>        code d'intégration / lien ?name= / identifiant
   python3 -I .claude/pro-fulfi.py pdf    <livret.html> <livret.pdf>
@@ -6,7 +6,7 @@
   python3 -I .claude/pro-fulfi.py fiche  <dossier> <page.json> <fiche.json>
   python3 -I .claude/pro-fulfi.py send   <POST|PATCH|DELETE> <chemin> <corps.json|-> <sortie.json>
   python3 -I .claude/pro-fulfi.py upload <websiteId> <fichier> <titre> <sortie.json> [nom-publié]
-Variables : PRO_PILOT_WRITE_TOKEN et PARTNER_ID (exportées par load_pro_web_env 0)."""
+Variables : PRO_PILOT_WRITE_TOKEN et PARTNER_ID (exportées par load_pro_web_env 0 ; en mode multi-partenaires, exporter PARTNER_ID=<id>)."""
 import json, os, pathlib, re, shutil, subprocess, sys, tempfile, urllib.error, urllib.parse, urllib.request
 
 try:
@@ -80,12 +80,17 @@ def token():
     return tok
 
 
+def partner_id():
+    return os.environ.get("PARTNER_ID", "").strip()
+
+
 def broker(method, path, body=None, timeout=60):
     """Appel au Broker sans redirection. Écriture sans réponse sûre -> RESULTAT_INCONNU (ne jamais renvoyer)."""
     tok = token()
     h = {"Authorization": "Bearer " + tok, "Content-Type": "application/json"}
-    if os.environ.get("PARTNER_ID", "").strip():
-        h["X-Partner-Id"] = os.environ["PARTNER_ID"].strip()
+    pid = partner_id()
+    if pid:
+        h["X-Partner-Id"] = pid
     try:
         code, _, raw = http(method, broker_base() + path, body, h, timeout=timeout, follow=False)
     except Exception as e:  # délai dépassé, coupure réseau, TLS…
@@ -97,6 +102,8 @@ def broker(method, path, body=None, timeout=60):
     txt = raw.decode("utf-8", "replace").replace(tok, "<jeton>")
     if 300 <= code < 400:
         stop(f"REDIRECTION_REFUSEE (HTTP {code}) : le Broker a répondu par une redirection, appel interrompu.")
+    if code == 400 and not pid and ("X-Partner-Id" in txt or "multi-partenaires" in txt):
+        print("PARTNER_ID manquant en mode multi-partenaires : exporter PARTNER_ID=<id> puis relancer.")
     return code, txt
 
 
@@ -193,7 +200,9 @@ def cmd_video(src, folder):
     if code != 200 or "json" not in ctype:
         stop(f"VIDEO_INTROUVABLE : {base} ne connaît pas la vidéo {vid} (config.json HTTP {code or 'injoignable'}). "
              "Demander le code d'intégration copié depuis Pro Video.")
-    pid = os.environ.get("PARTNER_ID", "").strip()
+    pid = partner_id()
+    if not pid:
+        print("AVERTISSEMENT : PARTNER_ID absent (video.partnerId=null) — exporter PARTNER_ID=<id> en mode multi-partenaires.")
     var = "player_" + vid.replace("-", "_")
     player = embed or (
         f'<div id="{var}" class="pro-video-player"></div>\n<script src="{base}/player.js"></script>\n<script>\n'
@@ -300,7 +309,7 @@ def cmd_fiche(folder, page_file, out):
     page = json.load(open(page_file, encoding="utf-8"))
     j = lambda n: json.load(open(os.path.join(folder, n), encoding="utf-8")) if os.path.exists(os.path.join(folder, n)) else None
     fiche = {k: page[k] for k in ("title", "websiteId", "type", "categories", "arMembers", "indexVideo",
-                                  "wordpressHtml", "description") if k in page}
+                                  "idUniqLinkVideo", "wordpressHtml", "description") if k in page}
     if page.get("type", "video") == "video":
         fiche["video"] = j("video.json")
         srt = os.path.join(folder, "sous-titres.srt")
@@ -345,6 +354,7 @@ TYPES = {".pdf": "application/pdf", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
 
 
 def cmd_upload(wid, path, title, out, name=None):
+    # `title` conservé en argument positionnel pour rétrocompatibilité CLI (ignoré par pro-web-back).
     check_out(out, protect=True)
     name = name or os.path.basename(path)
     ctype = TYPES.get(os.path.splitext(name)[1].lower())
@@ -354,7 +364,7 @@ def cmd_upload(wid, path, title, out, name=None):
     if len(data) > 26214400:
         stop("TROP_LOURD : 25 Mo maximum.")
     code, txt = broker("POST", f"/websites/{wid}/media/signed-url",
-                       json.dumps({"filename": name, "contentType": ctype, "contentLength": len(data)}).encode())
+                       json.dumps({"filename": name, "contentType": ctype}).encode())
     if code != 200:
         save(code, txt, out + ".erreur.json")
         stop("SIGNED_URL_REFUSEE : rien n'a été téléversé.")
@@ -366,7 +376,7 @@ def cmd_upload(wid, path, title, out, name=None):
     if code not in (200, 204):
         stop(f"PUT_S3 HTTP {code} : rien n'est encore sur WordPress (URL valable {r.get('expiresIn')} s), relancer le téléversement.")
     code, txt = broker("POST", f"/websites/{wid}/media/commit",
-                       json.dumps({"key": r["key"], "filename": name, "title": title, "altText": title}).encode(), timeout=300)
+                       json.dumps({"key": r["key"], "filename": name}).encode(), timeout=35)
     save(code, txt, out)
     summary(txt)
 

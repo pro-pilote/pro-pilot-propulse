@@ -1,6 +1,6 @@
 ---
 name: pro-fulfi
-version: "1.2.0"
+version: "1.2.1"
 description: À partir d'une vidéo Pro Video, préparer le livret PDF de synthèse, la page premium et le brouillon d'email « fulfi », puis publier la page ; créer, lire, lister, mettre à jour ou supprimer des pages premium Pro Fulfi (MongoDB, WordPress, email, médias, plans d'accès) via le Broker sécurisé Pro-Pilot (`PRO_PILOT_WRITE_TOKEN`), sans clé API brute ni mot de passe WordPress.
 ---
 
@@ -43,7 +43,7 @@ RAW_BASE = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main
 LOADER_BASE = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/_loaders"
 SKILL_NAME = "pro-fulfi"
 LOCAL_PATH = f".claude/commands/{SKILL_NAME}.md"
-CURRENT_VERSION = "1.2.0"
+CURRENT_VERSION = "1.2.1"
 LIVE_MARKER = "!" + "`curl -fsSL https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/"
 unq = lambda v: v[1:-1] if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"') else v
 
@@ -361,12 +361,12 @@ Retourne `Array<{ id: string, name: string }>` pour remplir `arMembers[].plan` a
 
 Contourne la limite de payload HTTP en passant par une URL S3 présignée, puis importe l'objet côté VPC vers WordPress (`/wp-json/wp/v2/media`) en supprimant l'objet temporaire S3 :
 1. **Demander l'URL présignée** : `POST /api/fulfi/websites/{websiteId}/media/signed-url`
-   - Corps JSON : `{ "filename": "livret.pdf", "contentType": "application/pdf", "contentLength": 123456 }`
+   - Corps JSON : `{ "filename": "livret.pdf", "contentType": "application/pdf" }`
    - Types MIME autorisés : `application/pdf`, `image/jpeg`, `image/png`, `image/webp` (`0` SVG), taille max `25 Mo` (`26214400` octets).
    - Réponse : `{ uploadUrl, key, expiresIn, maxBytes }`.
 2. **Téléverser directement vers S3** : `PUT <uploadUrl>` avec `-H "Content-Type: <contentType>"` et le binaire brut (`--data-binary @fichier`), **sans** en-tête `Authorization`.
 3. **Finaliser l'import WordPress** : `POST /api/fulfi/websites/{websiteId}/media/commit`
-   - Corps JSON : `{ "key": "<key>", "filename": "livret.pdf", "title": "Optionnel", "altText": "Optionnel" }`
+   - Corps JSON : `{ "key": "<key>", "filename": "livret.pdf" }`
    - Réponse : `{ "id": 1234, "url": "https://..." }` (`id` peut être `null` sur une future cible non-WordPress). Utiliser cet objet dans `pdf` ou `snapshot`.
 
 ---
