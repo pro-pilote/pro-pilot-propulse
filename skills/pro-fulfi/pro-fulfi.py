@@ -1,4 +1,4 @@
-# PRO_FULFI_HELPER_VERSION=1.2.1
+# PRO_FULFI_HELPER_VERSION=1.2.2
 """Helper /pro-fulfi : vidéo et sous-titres, export PDF, appels Broker. N'affiche jamais le jeton.
   python3 -I .claude/pro-fulfi.py video  <source.txt> <dossier>        code d'intégration / lien ?name= / identifiant
   python3 -I .claude/pro-fulfi.py pdf    <livret.html> <livret.pdf>
@@ -6,7 +6,8 @@
   python3 -I .claude/pro-fulfi.py fiche  <dossier> <page.json> <fiche.json>
   python3 -I .claude/pro-fulfi.py send   <POST|PATCH|DELETE> <chemin> <corps.json|-> <sortie.json>
   python3 -I .claude/pro-fulfi.py upload <websiteId> <fichier> <titre> <sortie.json> [nom-publié]
-Variables : PRO_PILOT_WRITE_TOKEN et PARTNER_ID (exportées par load_pro_web_env 0 ; en mode multi-partenaires, exporter PARTNER_ID=<id>)."""
+Variables : PRO_PILOT_WRITE_TOKEN et PARTNER_ID (exportées par load_pro_web_env 0 ; en mode multi-partenaires, exporter PARTNER_ID=<id>).
+Optionnel : PRO_PILOT_ENV=staging pour cibler l'environnement staging (réservé aux comptes habilités)."""
 import json, os, pathlib, re, shutil, subprocess, sys, tempfile, urllib.error, urllib.parse, urllib.request
 
 try:
@@ -91,6 +92,11 @@ def broker(method, path, body=None, timeout=60):
     pid = partner_id()
     if pid:
         h["X-Partner-Id"] = pid
+    target_env = os.environ.get("PRO_PILOT_ENV", "").strip().lower()
+    if target_env == "staging":
+        h["X-Pro-Pilot-Env"] = "staging"
+    elif target_env not in ("", "prod"):
+        stop("ENV_REFUSE : PRO_PILOT_ENV doit valoir prod ou staging.")
     try:
         code, _, raw = http(method, broker_base() + path, body, h, timeout=timeout, follow=False)
     except Exception as e:  # délai dépassé, coupure réseau, TLS…

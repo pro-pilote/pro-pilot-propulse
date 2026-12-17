@@ -1,6 +1,6 @@
 ---
 name: pro-web
-version: "2.1.17"
+version: "2.1.18"
 description: Creation, retouche et publication d'objets web sur Pro Web via l'API officielle et lecture live du depot partenaire sur GitHub.
 ---
 
@@ -21,7 +21,7 @@ MANIFEST_URL = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/
 LOADER_BASE = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/_loaders"
 SKILL_NAME = "pro-web"
 LOCAL_PATH = f".claude/commands/{SKILL_NAME}.md"
-CURRENT_VERSION = "2.1.17"
+CURRENT_VERSION = "2.1.18"
 LIVE_MARKER = "!" + "`curl -fsSL https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/"
 unq = lambda v: v[1:-1] if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"') else v
 
@@ -286,6 +286,7 @@ L'Étape 0 installe et vérifie par SHA-256 (via `skills/manifest.json`) l'atome
 [ -f .claude/pro-pilot-env.sh ] || { echo "HELPER_MISSING: exécuter d'abord l'Étape 0 (synchro vérifiée SHA-256 via skills/manifest.json)" >&2; exit 2; }
 . .claude/pro-pilot-env.sh && load_pro_web_env 1 || exit $?
 ```
+- **Environnement staging (équipes habilitées)** : les équipes Propulse Lab / ScaleUp et comptes habilités `staging` peuvent cibler l'API Pro Web staging en ajoutant l'en-tête `-H "X-Pro-Pilot-Env: staging"` (ou `?env=staging`) sur `/api/pro-web/*` (refusé en `403` pour les comptes non habilités).
 
 ### Action A — Créer, retoucher et publier un objet (`PAGE` ou `DOCUMENT`)
 
@@ -443,7 +444,7 @@ Quand l'utilisateur souhaite créer ou vibecoder un blog, un flux d'actualités 
 
 ## 6. Garde-fous & Rétro-Alimentation (`/learn`)
 
-1. **Suppression non autorisée en v1** : aucune route `DELETE` n'est ouverte sur l'API publique ; toute suppression définitive s'effectue manuellement sur l'interface web Pro Web.
+1. **Suppression via l'interface web uniquement (sécurité)** : aucune route `DELETE` n'est ouverte sur l'API Pro Web en v1 pour des raisons de sécurité (éviter toute suppression définitive automatisée en production). **Les partenaires peuvent supprimer eux-mêmes leurs pages et fichiers directement depuis l'interface web Pro Web** (ne jamais indiquer qu'il faut demander à Propulse Lab). Si l'utilisateur demande une suppression ou signale un objet de test/orphelin, lui expliquer que la suppression par API est volontairement désactivée par sécurité, qu'il peut le supprimer lui-même dans l'interface web Pro Web, et lui fournir le domaine ainsi que la `key` exacte à supprimer.
 2. **Sécurité des secrets** : ne jamais afficher `PRO_WEB_API_KEY` ni `PRO_PILOT_WRITE_TOKEN` en clair.
 3. **Apprentissage continu** : dès que l'utilisateur formule une correction, une préférence graphique ou une nouvelle règle (ou en clôture via `/learn`), l'appliquer immédiatement puis proposer de l'enregistrer via la skill `/learn` (`POST https://pro-pilot.propulse-lab.com/api/feedback` $\rightarrow$ `donnees-business/_inbox/`).
 4. **Quotas horaires anti-boucle & Escalade Superuser (`HTTP 429`)** :

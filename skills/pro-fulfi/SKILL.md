@@ -1,6 +1,6 @@
 ---
 name: pro-fulfi
-version: "1.2.1"
+version: "1.2.2"
 description: À partir d'une vidéo Pro Video, préparer le livret PDF de synthèse, la page premium et le brouillon d'email « fulfi », puis publier la page ; créer, lire, lister, mettre à jour ou supprimer des pages premium Pro Fulfi (MongoDB, WordPress, email, médias, plans d'accès) via le Broker sécurisé Pro-Pilot (`PRO_PILOT_WRITE_TOKEN`), sans clé API brute ni mot de passe WordPress.
 ---
 
@@ -43,7 +43,7 @@ RAW_BASE = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main
 LOADER_BASE = "https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/_loaders"
 SKILL_NAME = "pro-fulfi"
 LOCAL_PATH = f".claude/commands/{SKILL_NAME}.md"
-CURRENT_VERSION = "1.2.1"
+CURRENT_VERSION = "1.2.2"
 LIVE_MARKER = "!" + "`curl -fsSL https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/"
 unq = lambda v: v[1:-1] if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"') else v
 
@@ -379,6 +379,7 @@ Contourne la limite de payload HTTP en passant par une URL S3 présignée, puis 
 - **Sites pas encore ouverts** : un site absent de l'API Pro Fulfi répond `404 Website not found` ; préparer les contenus en local et publier plus tard (§2.1).
 - **Médias WordPress** : aucune route de suppression ; un média téléversé reste dans la médiathèque du site, d'où la validation préalable (§2.7).
 - **Isolation C9 sur `PATCH`/`DELETE`** : le Broker n'autorise `PATCH` et `DELETE /api/fulfi/fulfillments/{id}` que sur les fiches créées via le Broker (`fulfi:owner:<id>`), alors que `GET /fulfillments/list/{websiteId}` et `GET /fulfillments/{id}` lisent toutes les fiches du partenaire.
+- **Environnement staging (`PRO_PILOT_ENV=staging`)** : réservé aux équipes Propulse Lab / ScaleUp et aux comptes habilités `staging`. Exporter `PRO_PILOT_ENV=staging` avant les appels `pro-fulfi.py` pour cibler l'API staging (ex. `staging.alternative-sante.info`, `websiteId: 69e155a23045bdf897ede838`) sans toucher à la production (refusé en `403` pour les comptes non habilités).
 - **Erreurs HTTP critiques** :
   - `401` : jeton expiré → inviter l'utilisateur à se reconnecter sur `https://pro-pilot.propulse-lab.com/`.
   - `403` : skill `"pro-fulfi"` non activé sur le compte, fiche créée hors Broker (`PATCH`/`DELETE`) ou tentative cross-partenaire.

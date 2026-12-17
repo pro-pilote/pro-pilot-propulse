@@ -99,7 +99,7 @@ Récupère et applique en direct la dernière version officielle de la skill cor
 4. **Apprentissage continu, correction, retour d'expérience, ajustement de charte ou bilan rétrospectif de session formulé par l'utilisateur** :
    - Lire `https://raw.githubusercontent.com/pro-pilote/pro-pilot-propulse/main/skills/learn/SKILL.md` (commande `/learn`).
 
-*(Rappel de sécurité : sur Pro Web S3 `/pro-web`, aucune suppression d'objet n'est autorisée par API en v1 — toute suppression S3 s'effectue dans l'interface web Pro Web ; seule la skill `/pro-fulfi` expose `DELETE /api/fulfi/fulfillments/{id}` pour les pages premium Pro Fulfi).*
+*(Rappel de sécurité : sur Pro Web S3 `/pro-web`, aucune suppression d'objet n'est autorisée par API en v1 pour des raisons de sécurité — chaque partenaire peut supprimer lui-même ses pages et fichiers depuis l'interface web Pro Web ; si l'utilisateur demande une suppression S3, lui rappeler cette règle et lui donner le domaine et la `key` exacte à supprimer. Seule la skill `/pro-fulfi` expose `DELETE /api/fulfi/fulfillments/{id}` pour les pages premium Pro Fulfi).*
 
 ---
 

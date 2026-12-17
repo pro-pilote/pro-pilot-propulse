@@ -7,14 +7,14 @@
       "path": "skills/_loaders/pro-pilot-env.sh"
     },
     "pro-fulfi.py": {
-      "version": "1.2.1",
-      "sha256": "4055699aeac91c009e384ca3d6eaed1d0698fea05a938b8231e6538322183b7b",
+      "version": "1.2.2",
+      "sha256": "c7aa0d9658d868341d9b4f50f203a2685e509aa68c960b7c3ebd6bf6932554a8",
       "path": "skills/pro-fulfi/pro-fulfi.py"
     }
   },
   "skills": {
     "pro-web": {
-      "version": "2.1.17",
+      "version": "2.1.18",
       "status": "stable",
       "path": "skills/pro-web/SKILL.md",
       "summary": "Créer, retoucher, prévisualiser et publier des pages HTML et documents Pro Web"
@@ -37,7 +37,7 @@
       "summary": "Consulter, valider et modifier la structure et les blocs des espaces membres"
     },
     "pro-fulfi": {
-      "version": "1.2.1",
+      "version": "1.2.2",
       "status": "opt_in",
       "eligible_partner_ids": [
         2
